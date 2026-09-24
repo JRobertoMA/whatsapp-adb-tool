@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}Chats{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+  <h1 class="h3 mb-0">Chats</h1>
+  <div class="text-end">
+    <div class="d-flex align-items-center gap-3 justify-content-end">
+      <span class="badge text-bg-secondary">Última sincronización: {{ last_sync | fecha if last_sync else "nunca" }}</span>
+      <form method="post" action="{{ url_for('sincronizar') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-outline-primary btn-sm" {% if not device_roles.companion %}disabled{% endif %}>
+          Sincronizar ahora
+        </button>
+      </form>
+    </div>
+    {% if not device_roles.companion %}
+    <div class="form-text">Para sincronizar, asigna el teléfono compañero en <a href="{{ url_for('dispositivos') }}">Dispositivos</a>.</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-2 align-items-center mb-3">
+  <div class="col-md-8">
+    <input type="search" id="filtro" class="form-control" placeholder="Buscar chat por nombre…" aria-label="Buscar chat">
+  </div>
+  <div class="col-md-4">
+    <div class="form-check form-switch">
+      <input class="form-check-input" type="checkbox" role="switch" id="soloMedia" checked>
+      <label class="form-check-label" for="soloMedia">Solo chats con multimedia</label>
+    </div>
+  </div>
+</div>
+
+<p class="text-muted small mb-2" id="resumen"></p>
+
+<div class="table-responsive">
+  <table class="table table-hover align-middle" id="tablaChats">
+    <thead>
+      <tr>
+        <th><button type="button" class="btn btn-link p-0 text-reset fw-semibold text-decoration-none" data-sort="name">Chat</button></th>
+        <th class="text-end"><button type="button" class="btn btn-link p-0 text-reset fw-semibold text-decoration-none" data-sort="msgs">Mensajes</button></th>
+        <th class="text-end"><button type="button" class="btn btn-link p-0 text-reset fw-semibold text-decoration-none" data-sort="media">Multimedia</button></th>
+        <th><button type="button" class="btn btn-link p-0 text-reset fw-semibold text-decoration-none" data-sort="last">Último mensaje</button></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in chats %}
+      <tr data-name="{{ c.name | lower }}" data-msgs="{{ c.message_count }}" data-media="{{ c.media_count }}"
+          data-last="{{ c.last_message_datetime or '' }}">
+        <td><a href="{{ url_for('chat_detail_view', chat_row_id=c.chat_row_id) }}">{{ c.name }}</a></td>
+        <td class="text-end">{{ c.message_count | numero }}</td>
+        <td class="text-end">{{ c.media_count | numero }}</td>
+        <td>{{ c.last_message_datetime | fecha }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<nav aria-label="Páginas de chats" class="d-flex justify-content-between align-items-center" id="paginacion">
+  <button type="button" class="btn btn-outline-secondary btn-sm" id="prev">Anterior</button>
+  <span class="small text-muted" id="paginaInfo"></span>
+  <button type="button" class="btn btn-outline-secondary btn-sm" id="next">Siguiente</button>
+</nav>
+
+{% if not chats %}
+<p class="text-muted">No hay chats con mensajes en msgstore.db.</p>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const PER_PAGE = 50;
+  const tbody = document.querySelector('#tablaChats tbody');
+  const rows = Array.from(tbody.rows);
+  const filtro = document.getElementById('filtro');
+  const soloMedia = document.getElementById('soloMedia');
+  const resumen = document.getElementById('resumen');
+  const info = document.getElementById('paginaInfo');
+  const prev = document.getElementById('prev');
+  const next = document.getElementById('next');
+  let sortKey = 'last', sortDir = -1, page = 1;
+
+  function value(row, key) {
+    const v = row.dataset[key];
+    return (key === 'msgs' || key === 'media') ? Number(v) : v;
+  }
+
+  function render() {
+    const q = filtro.value.trim().toLowerCase();
+    let visible = rows.filter(function (r) {
+      if (soloMedia.checked && Number(r.dataset.media) === 0) return false;
+      return !q || r.dataset.name.includes(q);
+    });
+    visible.sort(function (a, b) {
+      const x = value(a, sortKey), y = value(b, sortKey);
+      return (x < y ? -1 : x > y ? 1 : 0) * sortDir;
+    });
+    const pages = Math.max(1, Math.ceil(visible.length / PER_PAGE));
+    page = Math.min(page, pages);
+    const start = (page - 1) * PER_PAGE;
+    const shown = new Set(visible.slice(start, start + PER_PAGE));
+    rows.forEach(function (r) { r.hidden = !shown.has(r); });
+    visible.forEach(function (r) { tbody.appendChild(r); });
+    resumen.textContent = visible.length + ' de ' + rows.length + ' chats';
+    info.textContent = 'Página ' + page + ' de ' + pages;
+    prev.disabled = page <= 1;
+    next.disabled = page >= pages;
+    document.querySelectorAll('[data-sort]').forEach(function (b) {
+      const th = b.closest('th');
+      th.setAttribute('aria-sort', b.dataset.sort === sortKey ? (sortDir > 0 ? 'ascending' : 'descending') : 'none');
+      b.textContent = b.textContent.replace(/ [▲▼]$/, '') + (b.dataset.sort === sortKey ? (sortDir > 0 ? ' ▲' : ' ▼') : '');
+    });
+  }
+
+  filtro.addEventListener('input', function () { page = 1; render(); });
+  soloMedia.addEventListener('change', function () { page = 1; render(); });
+  prev.addEventListener('click', function () { page -= 1; render(); });
+  next.addEventListener('click', function () { page += 1; render(); });
+  document.querySelectorAll('[data-sort]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      const key = b.dataset.sort;
+      sortDir = key === sortKey ? -sortDir : (key === 'name' ? 1 : -1);
+      sortKey = key;
+      page = 1;
+      render();
+    });
+  });
+  render();
+})();
+</script>
+{% endblock %}

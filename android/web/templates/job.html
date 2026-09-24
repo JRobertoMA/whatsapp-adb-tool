@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}{{ job.title }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('jobs_list') }}">&larr; Todas las tareas</a></p>
+<h1 class="h3 mb-1">{{ job.title }}</h1>
+<p class="text-muted small">Iniciada {{ job.created | fecha }}</p>
+
+<div class="d-flex align-items-center gap-2 mb-2">
+  <span id="estado"><span class="badge text-bg-secondary">cargando…</span></span>
+  <span id="reconectando" class="small text-warning d-none">Sin conexión con el servidor, reconectando…</span>
+</div>
+
+<div id="progreso" class="mb-3 d-none">
+  <div class="d-flex justify-content-between small"><span id="progresoFase"></span><span id="progresoTexto"></span></div>
+  <div class="progress" role="progressbar" aria-label="Progreso de la tarea" aria-valuemin="0" aria-valuemax="100" id="progresoBarra">
+    <div class="progress-bar progress-bar-striped progress-bar-animated" style="width: 0%"></div>
+  </div>
+</div>
+
+<div id="error" class="alert alert-danger d-none" role="alert"></div>
+<div id="resultado" class="alert alert-success d-none" role="status"></div>
+
+<details open>
+  <summary class="mb-2">Registro detallado</summary>
+  <pre id="log" class="bg-dark text-light p-3 rounded small" style="min-height: 200px; max-height: 60vh; overflow-y: auto; white-space: pre-wrap;"></pre>
+</details>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const jobId = {{ job.id | tojson }};
+  const logEl = document.getElementById('log');
+  const estadoEl = document.getElementById('estado');
+  const reconEl = document.getElementById('reconectando');
+  const errorEl = document.getElementById('error');
+  const resultadoEl = document.getElementById('resultado');
+  const progreso = document.getElementById('progreso');
+  const barraWrap = document.getElementById('progresoBarra');
+  const barra = barraWrap.querySelector('.progress-bar');
+  const fase = document.getElementById('progresoFase');
+  const texto = document.getElementById('progresoTexto');
+  const PROGRESS_RE = /^\[(.+?) (\d+)\/(\d+)\]/;
+  const BADGES = {
+    pending: ['text-bg-secondary', 'en cola'],
+    running: ['text-bg-primary', 'corriendo…'],
+    done: ['text-bg-success', 'listo'],
+    error: ['text-bg-danger', 'error'],
+    interrumpido: ['text-bg-warning', 'interrumpida por un reinicio del servidor'],
+  };
+  let since = 0, delay = 1500;
+
+  function setBadge(status) {
+    const b = BADGES[status] || ['text-bg-secondary', status];
+    const span = document.createElement('span');
+    span.className = 'badge ' + b[0];
+    span.textContent = b[1];
+    estadoEl.replaceChildren(span);
+  }
+
+  function updateProgress(lines) {
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const m = PROGRESS_RE.exec(lines[i]);
+      if (m) {
+        const done = Number(m[2]), total = Number(m[3]);
+        const pct = total ? Math.round(done * 100 / total) : 0;
+        progreso.classList.remove('d-none');
+        fase.textContent = m[1].charAt(0).toUpperCase() + m[1].slice(1);
+        texto.textContent = done.toLocaleString('es-MX') + ' de ' + total.toLocaleString('es-MX') + ' (' + pct + '%)';
+        barra.style.width = pct + '%';
+        barraWrap.setAttribute('aria-valuenow', pct);
+        return;
+      }
+    }
+  }
+
+  function finishProgress() {
+    barra.classList.remove('progress-bar-animated', 'progress-bar-striped');
+  }
+
+  function poll() {
+    fetch('/jobs/' + jobId + '/log?since=' + since)
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (data) {
+        reconEl.classList.add('d-none');
+        delay = 1500;
+        if (data.lines.length) {
+          const atBottom = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 40;
+          logEl.textContent += (logEl.textContent ? '\n' : '') + data.lines.join('\n');
+          if (atBottom) logEl.scrollTop = logEl.scrollHeight;
+          updateProgress(data.lines);
+        }
+        since = data.next;
+        setBadge(data.status);
+        if (data.status === 'running' || data.status === 'pending') {
+          setTimeout(poll, delay);
+          return;
+        }
+        finishProgress();
+        if (data.status === 'done') {
+          if (!progreso.classList.contains('d-none')) { barra.style.width = '100%'; barraWrap.setAttribute('aria-valuenow', 100); }
+          resultadoEl.classList.remove('d-none');
+          resultadoEl.replaceChildren();
+          if (data.result_url) {
+            const a = document.createElement('a');
+            a.href = data.result_url;
+            a.className = 'btn btn-success btn-sm';
+            a.textContent = 'Ver resultado';
+            resultadoEl.append('Terminó bien. ', a);
+          } else {
+            resultadoEl.textContent = 'Terminó bien.' + (data.result_path ? ' Resultado en el servidor: ' + data.result_path : '');
+          }
+        } else {
+          errorEl.classList.remove('d-none');
+          errorEl.textContent = data.error || 'La tarea no terminó bien. Revisa el registro detallado.';
+        }
+      })
+      .catch(function () {
+        reconEl.classList.remove('d-none');
+        delay = Math.min(delay * 2, 15000);
+        setTimeout(poll, delay);
+      });
+  }
+  poll();
+})();
+</script>
+{% endblock %}

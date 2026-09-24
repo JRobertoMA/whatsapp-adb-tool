@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Catálogo{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Catálogo de multimedia del teléfono principal</h1>
+
+<div class="d-flex gap-2 mb-2 flex-wrap">
+  <form method="post" action="{{ url_for('catalogo_actualizar') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="modo" value="device">
+    <button type="submit" class="btn btn-outline-primary" {% if not device_roles.primary %}disabled{% endif %}>
+      Escanear el teléfono principal
+    </button>
+  </form>
+  <form method="post" action="{{ url_for('catalogo_actualizar') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="modo" value="msgstore">
+    <button type="submit" class="btn btn-outline-secondary">Actualizar referencias de los chats</button>
+  </form>
+</div>
+<p class="form-text mb-4">
+  Escanear el teléfono principal revisa todos los archivos de WhatsApp del teléfono y puede tardar varios minutos; siempre
+  recorre todo, no solo lo nuevo. Actualizar referencias solo lee msgstore.db y es rápido.
+  {% if not device_roles.primary %}
+  <br><span class="text-danger">Para escanear, asigna el teléfono principal en <a href="{{ url_for('dispositivos') }}">Dispositivos</a>.</span>
+  {% endif %}
+</p>
+
+{% if not exists %}
+<div class="alert alert-info">
+  Todavía no hay catálogo. Corre "Escanear el teléfono principal" y "Actualizar referencias de los chats" al menos una vez.
+</div>
+{% else %}
+<p class="text-muted">Última actualización: {{ last_scan | fecha }}</p>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header">Archivos reales en el teléfono principal, por tipo</div>
+      <ul class="list-group list-group-flush">
+        {% for row in report.by_category %}
+        <li class="list-group-item d-flex justify-content-between">
+          <span>{{ row.category | categoria }}</span>
+          <span>{{ row.count | numero }} archivos · {{ row.size | human_size }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header">Referencias en los mensajes, por tipo</div>
+      <ul class="list-group list-group-flush">
+        {% for row in report.refs_by_category %}
+        <li class="list-group-item d-flex justify-content-between">
+          <span>{{ row.category | categoria }}</span>
+          <span>{{ row.count | numero }} referencias</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-md-3">
+    <div class="card text-center h-100"><div class="card-body">
+      <div class="fs-4">{{ report.dup_files.groups | numero }}</div>
+      <div class="small text-muted">archivos repetidos en el teléfono ({{ report.dup_files.extra_copies | numero }} copias de más)</div>
+    </div></div>
+  </div>
+  <div class="col-md-3">
+    <div class="card text-center h-100"><div class="card-body">
+      <div class="fs-4">{{ report.dup_refs.groups | numero }}</div>
+      <div class="small text-muted">archivos reenviados ({{ report.dup_refs.resends | numero }} reenvíos)</div>
+    </div></div>
+  </div>
+  <div class="col-md-3">
+    <div class="card text-center h-100"><div class="card-body">
+      <div class="fs-4">{{ report.orphans.count | numero }}</div>
+      <div class="small text-muted">archivos sin mensaje asociado ({{ report.orphans.size | human_size }})</div>
+    </div></div>
+  </div>
+  <div class="col-md-3">
+    <div class="card text-center h-100"><div class="card-body">
+      <div class="fs-4">{{ report.missing | numero }}</div>
+      <div class="small text-muted">mensajes cuyo archivo el teléfono nunca descargó</div>
+    </div></div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

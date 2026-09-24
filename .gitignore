@@ -1,0 +1,51 @@
+# ─── Datos personales de WhatsApp: nunca van al repositorio ───────────────
+# Bases extraídas del teléfono (mensajes y contactos sin cifrar) y catálogo
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+# Backups oficiales de WhatsApp (.txt / .zip) y copias de seguridad de adb
+*.zip
+*.txt
+!android/web/requirements.txt
+*.ab
+*.crypt*
+# Carpetas generadas por los scripts y la interfaz web
+android/backups/
+android/exports/
+android/export_*/
+android/zip_uploads/
+android/zip_exports/
+export_*/
+# Red de seguridad: este repositorio no tiene archivos multimedia propios,
+# así que cualquier foto, video, audio o documento suelto es de un chat.
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.was
+*.gif
+*.mp4
+*.3gp
+*.opus
+*.ogg
+*.mp3
+*.m4a
+*.aac
+*.vcf
+*.pdf
+
+# ─── Estado local de la interfaz web ──────────────────────────────────────
+# Clave de sesión, seriales de los teléfonos e historial de tareas con rutas
+android/web_state.json
+android/web_jobs/
+
+# ─── Configuración local ──────────────────────────────────────────────────
+.env
+.env.*
+
+# ─── Python ───────────────────────────────────────────────────────────────
+__pycache__/
+*.pyc
+.venv/
+venv/

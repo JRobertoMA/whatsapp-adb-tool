@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% block title %}{{ chat.name }}{% endblock %}
+
+{% macro owner_bars(summary, titulo) %}
+{% set bar_colors = ['bg-primary', 'bg-success', 'bg-info', 'bg-warning', 'bg-danger', 'bg-secondary', 'bg-body-emphasis'] %}
+<h3 class="h6 text-muted mt-3">{{ titulo }} · <a href="{{ summary.url }}">{{ summary.folder }}</a></h3>
+{% for o in summary.owners %}
+<div class="mb-2">
+  <div class="d-flex justify-content-between small">
+    <span>{% if o.url %}<a href="{{ o.url }}">{{ o.owner }}</a>{% else %}{{ o.owner }}{% endif %}</span>
+    <span>{{ o.count | numero }} archivos · {{ o.pct }}%</span>
+  </div>
+  <div class="progress" role="progressbar" aria-label="{{ o.owner }}" aria-valuenow="{{ o.pct }}" aria-valuemin="0" aria-valuemax="100" style="height: .6rem">
+    <div class="progress-bar {{ bar_colors[loop.index0 % bar_colors|length] }}" style="width: {{ o.pct }}%"></div>
+  </div>
+</div>
+{% endfor %}
+<p class="small fw-semibold">Total: {{ summary.total | numero }} archivos únicos</p>
+{% endmacro %}
+
+{% block content %}
+{% set bar_colors = ['bg-primary', 'bg-success', 'bg-info', 'bg-warning', 'bg-danger', 'bg-secondary', 'bg-body-emphasis'] %}
+<p><a href="{{ url_for('chats') }}">&larr; Volver a chats</a></p>
+<h1 class="h3 mb-1">{{ chat.name }}</h1>
+<p class="text-muted">{{ chat.first_message_datetime | fecha }} → {{ chat.last_message_datetime | fecha }}</p>
+
+{% set present = [] %}
+{% for cat in categories if chat.categories.get(cat, 0) > 0 %}{% set _ = present.append(cat) %}{% endfor %}
+
+<div class="row row-cols-2 row-cols-md-4 g-3 mb-3">
+  <div class="col">
+    <div class="card text-center h-100"><div class="card-body">
+      <div class="fs-4">{{ chat.message_count | numero }}</div><div class="text-muted small">Mensajes</div>
+    </div></div>
+  </div>
+  <div class="col">
+    <div class="card text-center h-100"><div class="card-body">
+      <div class="fs-4">{{ chat.media_count | numero }}</div><div class="text-muted small">Multimedia</div>
+    </div></div>
+  </div>
+  {% for cat in present %}
+  <div class="col">
+    <div class="card text-center h-100"><div class="card-body">
+      <div class="fs-5">{{ chat.categories[cat] | numero }}</div><div class="text-muted small">{{ cat | categoria }}</div>
+    </div></div>
+  </div>
+  {% endfor %}
+</div>
+
+{% if chat.media_count %}
+<div class="progress-stacked mb-1" style="height: 1rem" aria-label="Distribución de la multimedia por tipo">
+  {% for cat in present %}
+  {% set pct = (chat.categories[cat] * 100 / chat.media_count) | round(1) %}
+  <div class="progress" role="progressbar" aria-label="{{ cat | categoria }}" aria-valuenow="{{ pct }}" aria-valuemin="0" aria-valuemax="100" style="width: {{ pct }}%">
+    <div class="progress-bar {{ bar_colors[loop.index0 % bar_colors|length] }}"></div>
+  </div>
+  {% endfor %}
+</div>
+<p class="small text-muted mb-4">
+  {% for cat in present %}
+  <span class="me-3"><span class="badge {{ bar_colors[loop.index0 % bar_colors|length] }}">&nbsp;</span>
+    {% set p = chat.categories[cat] * 100 / chat.media_count %}{{ cat | categoria }} {{ '<0.1' if p < 0.1 else p | round(1) }}%</span>
+  {% endfor %}
+</p>
+{% endif %}
+
+{% if not catalog_exists %}
+<div class="alert alert-info">
+  Todavía no hay catálogo (<code>media_catalog.db</code>). La exportación va a depender de ruta
+  directa, escaneo de stickers y búsqueda por fecha, que es más lento.
+  <a href="{{ url_for('catalogo') }}">Crea el catálogo</a> para acelerar las próximas exportaciones.
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-body">
+    <h2 class="h5 card-title">Exportar multimedia</h2>
+    <form method="post" action="{{ url_for('exportar', chat_row_id=chat.chat_row_id) }}" id="formExportar">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row g-3 mb-3">
+        <div class="col-sm-6">
+          <label class="form-label" for="since">Desde (opcional)</label>
+          <input type="date" name="since" id="since" class="form-control">
+        </div>
+        <div class="col-sm-6">
+          <label class="form-label" for="until">Hasta (opcional)</label>
+          <input type="date" name="until" id="until" class="form-control">
+        </div>
+      </div>
+      <fieldset class="mb-2">
+        <legend class="form-label fs-6">Categorías</legend>
+        {% for cat in categories %}
+        {% set n = chat.categories.get(cat, 0) %}
+        <div class="form-check form-check-inline">
+          <input class="form-check-input js-cat" type="checkbox" name="categories" value="{{ cat }}"
+                 id="cat_{{ cat }}" data-count="{{ n }}" {% if n %}checked{% else %}disabled{% endif %}>
+          <label class="form-check-label" for="cat_{{ cat }}">{{ cat | categoria }} <span class="text-muted">({{ n | numero }})</span></label>
+        </div>
+        {% endfor %}
+      </fieldset>
+      <p class="form-text mb-3" id="estimacion" aria-live="polite"></p>
+      <button type="submit" class="btn btn-primary" {% if not device_roles.primary %}disabled{% endif %}>Exportar</button>
+      {% if not device_roles.primary %}
+      <div class="form-text text-danger">
+        Primero asigna cuál es el teléfono principal en <a href="{{ url_for('dispositivos') }}">Dispositivos</a>.
+      </div>
+      {% endif %}
+    </form>
+  </div>
+</div>
+
+<div class="card mt-4">
+  <div class="card-body">
+    <h2 class="h5 card-title">Backup oficial de WhatsApp</h2>
+    <p class="text-muted small">
+      El teléfono compañero solo tiene lo que alcanzó a sincronizar. La exportación oficial
+      (Ajustes → Chats → Historial de chats → Exportar chat → sin multimedia, hecha en el teléfono
+      principal) puede tener el historial completo. Sus adjuntos se buscan por nombre en el catálogo,
+      sin necesidad del teléfono conectado.
+    </p>
+
+    {% if backup %}
+    <div class="row row-cols-2 row-cols-md-4 g-3 mb-3">
+      <div class="col"><div class="card text-center h-100"><div class="card-body">
+        <div class="fs-5">{{ backup.count | numero }}</div><div class="text-muted small">Mensajes importados</div>
+      </div></div></div>
+      <div class="col"><div class="card text-center h-100"><div class="card-body">
+        <div class="fs-5">{{ backup.deleted | numero }}</div><div class="text-muted small">Eliminados</div>
+      </div></div></div>
+      <div class="col"><div class="card text-center h-100"><div class="card-body">
+        <div class="fs-5">{{ backup.resolved | numero }}/{{ backup.attachments | numero }}</div><div class="text-muted small">Adjuntos encontrados</div>
+      </div></div></div>
+      <div class="col"><div class="card text-center h-100"><div class="card-body">
+        <div class="fs-5">{{ backup.ambiguous | numero }}</div><div class="text-muted small">Ambiguos</div>
+      </div></div></div>
+    </div>
+    <p class="text-muted">Rango: {{ backup.first_datetime | fecha }} → {{ backup.last_datetime | fecha }}</p>
+
+    <form method="post" action="{{ url_for('exportar_backup', chat_row_id=chat.chat_row_id) }}" class="mb-4">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-primary" {% if not device_roles.primary %}disabled{% endif %}>
+        Exportar multimedia histórica
+      </button>
+      {% if not device_roles.primary %}
+      <div class="form-text text-danger">
+        Primero asigna cuál es el teléfono principal en <a href="{{ url_for('dispositivos') }}">Dispositivos</a>.
+      </div>
+      {% endif %}
+    </form>
+    {% else %}
+    <p class="text-muted">Todavía no importas ningún backup oficial para este chat.</p>
+    {% endif %}
+
+    <hr>
+    <h3 class="h6">{{ "Volver a importar o actualizar" if backup else "Importar backup" }}</h3>
+    <form method="post" action="{{ url_for('importar_backup', chat_row_id=chat.chat_row_id) }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="mb-3">
+        <label class="form-label" for="backup_txt">Archivo .txt exportado de WhatsApp</label>
+        <input type="file" name="backup_txt" id="backup_txt" accept=".txt" class="form-control" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="me">Tu nombre o emoji en el export (opcional)</label>
+        <input type="text" name="me" id="me" class="form-control" placeholder="Se detecta solo si lo dejas vacío">
+      </div>
+      <button type="submit" class="btn btn-outline-primary">Importar backup</button>
+    </form>
+  </div>
+</div>
+
+{% if export_breakdown %}
+<div class="card mt-4">
+  <div class="card-body">
+    <h2 class="h5 card-title">Multimedia descargada, por remitente</h2>
+    <p class="text-muted small">
+      Cada archivo se guarda una sola vez. "Compartido" agrupa los stickers y cualquier archivo que
+      mandaron dos personas con el mismo contenido.
+    </p>
+    {% if export_breakdown.normal %}{{ owner_bars(export_breakdown.normal, "Última exportación") }}{% endif %}
+    {% if export_breakdown.backup %}{{ owner_bars(export_breakdown.backup, "Multimedia histórica del backup") }}{% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const out = document.getElementById('estimacion');
+  const boxes = document.querySelectorAll('.js-cat');
+  const destino = {{ ('exports/' ~ export_slug ~ '_<fecha>/') | tojson }};
+  function update() {
+    let total = 0, marcadas = 0;
+    boxes.forEach(function (b) { if (b.checked) { total += Number(b.dataset.count); marcadas += 1; } });
+    out.textContent = marcadas
+      ? 'Se van a pedir hasta ' + total.toLocaleString('es-MX') + ' referencias, antes de quitar duplicados y sin contar el filtro de fechas. Destino: ' + destino
+      : 'Marca al menos una categoría.';
+  }
+  boxes.forEach(function (b) { b.addEventListener('change', update); });
+  update();
+})();
+</script>
+{% endblock %}

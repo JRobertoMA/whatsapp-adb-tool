@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Backups .zip{% endblock %}
+{% block content %}
+<h1 class="h3 mb-1">Backups .zip</h1>
+<p class="text-muted">
+  Para conversaciones que ya no existen en ningún teléfono porque vaciaste o borraste el chat.
+  La exportación oficial <strong>con multimedia</strong> (Ajustes → Chats → Historial de chats →
+  Exportar chat → incluir archivos) ya trae los archivos reales, así que no necesitas ningún
+  teléfono conectado ni el catálogo.
+</p>
+
+<div class="card mb-4">
+  <div class="card-body">
+    <h2 class="h5 card-title">Organizar un .zip</h2>
+    <form method="post" action="{{ url_for('organizar_zip') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="mb-3">
+        <label class="form-label" for="zip_file">Archivo .zip exportado de WhatsApp</label>
+        <input type="file" name="zip_file" id="zip_file" accept=".zip" class="form-control" required>
+      </div>
+      <div class="row g-3 mb-2">
+        <div class="col-sm-6">
+          <label class="form-label" for="chat_name">Nombre del contacto o chat</label>
+          <input type="text" name="chat_name" id="chat_name" class="form-control" placeholder="Por ejemplo: Ana">
+        </div>
+        <div class="col-sm-6">
+          <label class="form-label" for="me_zip">Tu nombre o emoji en el export (opcional)</label>
+          <input type="text" name="me" id="me_zip" class="form-control" placeholder="Por ejemplo: Beto">
+        </div>
+      </div>
+      <p class="form-text mb-3">
+        Escribe el nombre tal como aparece en el chat. Con eso se detecta solo cuáles mensajes son tuyos;
+        tu nombre o emoji solo hace falta si esa detección falla.
+      </p>
+      <button type="submit" class="btn btn-primary">Organizar</button>
+    </form>
+  </div>
+</div>
+
+<h2 class="h5 mb-3">Ya organizados</h2>
+{% if not organized %}
+<p class="text-muted">Todavía no has organizado ningún .zip.</p>
+{% else %}
+<div class="row g-3">
+  {% for z in organized %}
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-body">
+        <h3 class="h6 card-title"><a href="{{ z.url }}">{{ z.folder }}</a></h3>
+        {% if z.message_count is not none %}
+        <p class="text-muted small mb-2">{{ z.message_count | numero }} mensajes</p>
+        {% endif %}
+        {% if z.summary %}
+        {% for o in z.summary.owners %}
+        <div class="mb-2">
+          <div class="d-flex justify-content-between small">
+            <span>{% if o.url %}<a href="{{ o.url }}">{{ o.owner }}</a>{% else %}{{ o.owner }}{% endif %}</span>
+            <span>{{ o.count | numero }} · {{ o.pct }}%</span>
+          </div>
+          <div class="progress" role="progressbar" aria-label="{{ o.owner }}" aria-valuenow="{{ o.pct }}" aria-valuemin="0" aria-valuemax="100" style="height: .5rem">
+            <div class="progress-bar" style="width: {{ o.pct }}%"></div>
+          </div>
+        </div>
+        {% endfor %}
+        <p class="small fw-semibold mb-0">Total: {{ z.summary.total | numero }} archivos únicos</p>
+        {% else %}
+        <p class="text-muted small mb-0">No se encontró multimedia dentro del .zip.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

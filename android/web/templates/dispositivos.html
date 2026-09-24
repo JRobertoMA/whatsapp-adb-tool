@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Dispositivos{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Dispositivos</h1>
+<p class="text-muted">
+  Antes de sincronizar, exportar o escanear, indica cuál teléfono conectado por ADB es el
+  compañero (rooteado, tiene <code>msgstore.db</code>) y cuál el principal (tiene la
+  multimedia real). No hace falta desconectar el otro. La asignación se guarda y se mantiene
+  aunque reinicies el servidor.
+</p>
+
+{% set connected = devices | map(attribute='serial') | list %}
+{% set rows = devices | list %}
+{% for role in ['companion', 'primary'] %}
+  {% set s = device_roles[role] %}
+  {% if s and s not in connected and s not in rows | map(attribute='serial') | list %}
+    {% set _ = rows.append({'serial': s, 'model': 'desconectado'}) %}
+  {% endif %}
+{% endfor %}
+
+{% if not devices %}
+  <div class="alert alert-warning">
+    No se detectó ningún teléfono por ADB. Conecta el teléfono compañero o el principal por USB y recarga esta página.
+  </div>
+{% endif %}
+
+<form method="post" action="{{ url_for('dispositivos') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if rows %}
+  <div class="table-responsive mb-3">
+    <table class="table align-middle">
+      <thead>
+        <tr>
+          <th>Serial</th>
+          <th>Modelo</th>
+          <th class="text-center">Compañero</th>
+          <th class="text-center">Principal</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in rows %}
+        <tr>
+          <td><code>{{ d.serial }}</code></td>
+          <td>
+            {% if d.serial in connected %}{{ d.model | replace('_', ' ') }}
+            {% else %}<span class="badge text-bg-warning">desconectado</span>{% endif %}
+          </td>
+          <td class="text-center">
+            <input type="radio" name="companion" value="{{ d.serial }}" class="form-check-input"
+                   aria-label="{{ d.serial }} es el teléfono compañero" {% if device_roles.companion == d.serial %}checked{% endif %}>
+          </td>
+          <td class="text-center">
+            <input type="radio" name="primary" value="{{ d.serial }}" class="form-check-input"
+                   aria-label="{{ d.serial }} es el teléfono principal" {% if device_roles.primary == d.serial %}checked{% endif %}>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  <div class="form-check form-check-inline">
+    <input class="form-check-input" type="radio" name="companion" value="" id="companionNone"
+           {% if not device_roles.companion %}checked{% endif %}>
+    <label class="form-check-label" for="companionNone">Compañero: ninguno</label>
+  </div>
+  <div class="form-check form-check-inline mb-3">
+    <input class="form-check-input" type="radio" name="primary" value="" id="primaryNone"
+           {% if not device_roles.primary %}checked{% endif %}>
+    <label class="form-check-label" for="primaryNone">Principal: ninguno</label>
+  </div>
+
+  <div>
+    <button type="submit" class="btn btn-primary">Guardar asignación</button>
+  </div>
+</form>
+{% endblock %}
