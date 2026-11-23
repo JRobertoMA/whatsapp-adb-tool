@@ -84,8 +84,12 @@ UNKNOWN_OWNER = "Desconocido"
 def sanitize_name(name):
     # Neutraliza separadores de ruta y caracteres de control para que un
     # nombre de contacto no rompa la estructura de carpetas.
+    # "." y ".." no llevan separadores pero, usados como carpeta, apuntan a
+    # la carpeta actual o a la de arriba.
     cleaned = re.sub(r"[\\/\x00-\x1f]", "_", name).strip()
-    return cleaned or UNKNOWN_OWNER
+    if cleaned in ("", ".", ".."):
+        return UNKNOWN_OWNER
+    return cleaned
 
 
 def group_owner(entries):

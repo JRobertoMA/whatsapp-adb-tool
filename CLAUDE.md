@@ -177,7 +177,11 @@ Things that are easy to break when editing `android/web/`:
   want a progress bar just print that format (`match_media.py` does for its phases).
 - **Result explorer** (`/resultados/<raiz>/<path>`) only serves files under `RESULT_ROOTS`
   (`EXPORTS_DIR`, `ZIP_EXPORTS_DIR`) via `safe_join`; never add `ANDROID_DIR` itself there, it
-  would expose `msgstore.db`.
+  would expose `msgstore.db`. Exported files come from chats, so any contact controls them: only
+  `_file_kind()` image/video/audio extensions are served inline (with a forced type); everything
+  else — `.html`, `.svg`, documents — is forced to download, and every file response carries
+  `X-Content-Type-Options: nosniff` + `Content-Security-Policy: sandbox`. Serving a sent
+  `factura.html` inline would run its script in the app's origin with the Basic Auth session.
 - **Flask caches templates** without debug mode — restart the server to see template edits.
 - Device roles are generic (`companion` / `primary`, "teléfono compañero" / "teléfono principal"),
   never a phone brand; old `moto`/`pixel` keys in `STATE_FILE` are migrated on load.

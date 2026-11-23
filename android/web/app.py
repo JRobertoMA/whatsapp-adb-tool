@@ -16,6 +16,7 @@ Variables de entorno opcionales (todas con default relativo a android/):
 import datetime
 import hmac
 import json
+import mimetypes
 import os
 import re
 import secrets
@@ -729,13 +730,24 @@ def resultados(raiz, subruta):
         abort(404)
 
     if os.path.isfile(full):
-        ext = full.rsplit(".", 1)[-1].lower() if "." in full else ""
-        return send_file(
-            full,
-            mimetype=FORCED_MIMETYPES.get(ext),
-            as_attachment=bool(request.args.get("descargar")),
-            download_name=os.path.basename(full),
-        )
+        name = os.path.basename(full)
+        ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+        # Los archivos exportados vienen de los chats: cualquier contacto puede
+        # mandar un documento "factura.html" o un .svg con un script. Servido en
+        # línea desde este mismo origen, ese script correría con la sesión de
+        # Basic Auth abierta. Por eso solo imágenes, videos y audios (por
+        # extensión, con su tipo forzado) se muestran en el navegador; todo lo
+        # demás se descarga. nosniff evita que el navegador reinterprete el
+        # tipo, y "sandbox" deja sin permisos a cualquier cosa que se abra.
+        inline = _file_kind(name) != "archivo" and not request.args.get("descargar")
+        if inline:
+            mimetype = FORCED_MIMETYPES.get(ext) or mimetypes.guess_type(name)[0]
+        else:
+            mimetype = "application/octet-stream"
+        resp = send_file(full, mimetype=mimetype, as_attachment=not inline, download_name=name)
+        resp.headers["X-Content-Type-Options"] = "nosniff"
+        resp.headers["Content-Security-Policy"] = "sandbox"
+        return resp
 
     dirs, files = [], []
     for entry in sorted(os.scandir(full), key=lambda e: e.name.lower()):

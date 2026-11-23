@@ -42,8 +42,8 @@
       {% elif f.kind == 'audio' %}
       <div class="p-2"><audio src="{{ src }}" controls preload="none" class="w-100"></audio></div>
       {% else %}
-      <a href="{{ src }}" target="_blank" rel="noopener" class="d-flex align-items-center justify-content-center fs-1 text-decoration-none"
-         style="aspect-ratio: 1;">📄</a>
+      <a href="{{ src }}?descargar=1" class="d-flex align-items-center justify-content-center fs-1 text-decoration-none"
+         style="aspect-ratio: 1;" aria-label="Descargar {{ f.name }}">📄</a>
       {% endif %}
       <div class="card-body p-2">
         <div class="small text-truncate" title="{{ f.name }}">{{ f.name }}</div>

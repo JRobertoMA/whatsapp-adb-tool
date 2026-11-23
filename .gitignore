@@ -14,6 +14,8 @@
 android/backups/
 android/exports/
 android/export_*/
+android/export/
+export/
 android/zip_uploads/
 android/zip_exports/
 export_*/
@@ -34,6 +36,25 @@ export_*/
 *.aac
 *.vcf
 *.pdf
+*.heic
+*.svg
+*.mov
+*.webm
+*.mkv
+*.avi
+*.amr
+*.wav
+*.flac
+*.doc
+*.docx
+*.xls
+*.xlsx
+*.ppt
+*.pptx
+*.csv
+*.htm
+*.html
+!android/web/templates/*.html
 
 # ─── Estado local de la interfaz web ──────────────────────────────────────
 # Clave de sesión, seriales de los teléfonos e historial de tareas con rutas

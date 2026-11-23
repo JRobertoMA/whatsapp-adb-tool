@@ -75,6 +75,11 @@ conectados, así que:
   zip, para que un `.zip` manipulado no pueda tomar archivos del servidor.
 - **El explorador solo sirve los resultados.** Nada fuera de `EXPORTS_DIR` y
   `ZIP_EXPORTS_DIR`; nunca `msgstore.db`, `wa.db` ni el estado de la app.
+- **Los documentos se descargan, no se abren.** Cualquier contacto puede
+  mandarte un archivo como `factura.html` o un `.svg` con código adentro. Si
+  el explorador lo abriera, ese código correría dentro de la app con tu
+  sesión. Por eso solo las imágenes, los videos y los audios se ven en el
+  navegador; todo lo demás se descarga.
 - **Una tarea por teléfono.** Si un teléfono ya está ocupado, la segunda
   tarea se rechaza en vez de competir por `adb`.
 
