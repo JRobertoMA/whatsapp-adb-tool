@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(adb devices)",
+      "Bash(adb devices -l)",
+      "Bash(unzip -p *)",
+      "Bash(rtk grep *)",
+      "Bash(unzip -l *)",
+      "Bash(adb mdns services)"
+    ]
+  }
+}
