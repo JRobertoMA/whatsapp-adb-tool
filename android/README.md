@@ -179,9 +179,17 @@ python3 match_media.py --media-index historico.json --out export_ana_historico/m
   remitente que no coincide con el contacto. Si falla, pasa tu nombre o
   emoji exacto con `--me`.
 - **Los adjuntos se buscan por nombre** en el catálogo, así que necesita que
-  `--scan-device` se haya corrido antes. No usa `adb`.
-- **Se guarda en la tabla `backup_messages`** de `media_catalog.db`.
-  Reimportar el mismo archivo no duplica mensajes.
+  `--scan-device` se haya corrido antes; si no, se detiene con un aviso sin
+  crear nada. No usa `adb`.
+- **Se guarda en la tabla `backup_messages`** de `media_catalog.db`, con el
+  remitente de cada mensaje (en grupos, cada participante). Reimportar el
+  mismo archivo no duplica mensajes. Los backups de grupo importados antes
+  de que existiera el remitente quedan a nombre de un solo participante:
+  reimpórtalos para corregirlo.
+- **Formatos de fecha aceptados:** `23/02/24 21:50 - `, y también con coma
+  tras la fecha, año de 4 dígitos, día o mes de un dígito y reloj de 12 horas
+  (`23/2/2024, 9:50 p. m. - `). Siempre se lee como día/mes. Si no reconoce
+  ningún mensaje, termina con error en vez de importar cero.
 - **Lo que suele quedar sin encontrar:** tarjetas de contacto `.vcf`, stickers
   de apps de terceros (con nombres tipo hash) y lo enviado después del último
   escaneo del catálogo.
