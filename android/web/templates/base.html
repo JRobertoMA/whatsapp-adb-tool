@@ -14,7 +14,101 @@
       mq.addEventListener('change', apply);
     })();
   </script>
+  {# La barra de navegación es bg-dark (#212529) en los dos temas: la barra del sistema la iguala. #}
+  <meta name="theme-color" content="#212529">
+  <meta name="color-scheme" content="light dark">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    /* Ajustes para el celular. Bootstrap ya quita el destello al tocar
+       (-webkit-tap-highlight-color) y el ajuste de letra en horizontal. */
+
+    /* Bootstrap solo declara color-scheme en modo oscuro; en la raíz tematiza
+       barras de desplazamiento y controles nativos en los dos temas. */
+    :root {
+      color-scheme: light dark;
+    }
+
+    /* Sin espera de doble toque: el clic se dispara al instante. */
+    a, button, label, summary, [role="button"], .form-check-input {
+      touch-action: manipulation;
+    }
+    /* Dejar el dedo sobre un control no selecciona su texto (el contenido sí se puede copiar). */
+    .btn, .nav-link, .navbar-brand, .navbar-toggler, summary {
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    /* Respuesta al presionar, no al soltar. scale: 1 de base para que el botón no
+       cree un contexto de apilamiento nuevo solo mientras se presiona. Las
+       transiciones van dentro de no-preference porque le ganarían a la regla de
+       Bootstrap que las quita con movimiento reducido. */
+    .btn {
+      scale: 1;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .btn {
+        transition: color .15s ease-in-out, background-color .15s ease-in-out,
+                    border-color .15s ease-in-out, box-shadow .15s ease-in-out,
+                    scale .1s ease-out;
+      }
+      .btn:active:not(:disabled):not(.disabled) {
+        scale: 0.97;
+      }
+    }
+
+    /* Con el dedo no hay "hover": el navegador lo simula al tocar y lo deja pegado
+       hasta tocar otra cosa. Bootstrap no lo condiciona, así que aquí se anula. */
+    @media (hover: none), (pointer: coarse) {
+      .btn:hover:not(:active):not(.active):not(:disabled):not(.disabled) {
+        color: var(--bs-btn-color);
+        background-color: var(--bs-btn-bg);
+        border-color: var(--bs-btn-border-color);
+      }
+      .table-hover > tbody > tr:hover > * {
+        --bs-table-color-state: initial;
+        --bs-table-bg-state: initial;
+      }
+      .list-group-item-action:not(.active):not(:active):hover {
+        color: var(--bs-list-group-color);
+        background-color: var(--bs-list-group-bg);
+      }
+    }
+
+    /* Objetivos de al menos 44 px para el dedo (WCAG 2.5.5). */
+    @media (pointer: coarse) {
+      .btn {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .form-control, .form-select {
+        min-height: 44px;
+      }
+      .navbar-nav .nav-link {
+        padding-block: 0.625rem;
+      }
+      /* Casillas e interruptores: la etiqueta ocupa 44 px de alto y se puede tocar
+         entera. Se cambia el float de Bootstrap por flex para centrar la casilla. */
+      .form-check {
+        display: flex;
+        align-items: center;
+        gap: 0.5em;
+        min-height: 44px;
+        padding-left: 0;
+        margin-bottom: 0;
+      }
+      .form-check-inline {
+        display: inline-flex;
+      }
+      .form-check .form-check-input {
+        float: none;
+        margin: 0;
+      }
+      .form-check-label {
+        padding-block: 10px;
+      }
+    }
+  </style>
 </head>
 <body>
 {% set ep = request.endpoint or '' %}
