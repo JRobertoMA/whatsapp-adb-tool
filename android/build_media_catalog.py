@@ -83,7 +83,15 @@ def scan_device(con, whatsapp_root):
     media_root = f"{whatsapp_root}/Media"
     prefix = media_root + "/"
     print(f"Escaneando {media_root} en el dispositivo (hash + tamaño, sin traer archivos)...", file=sys.stderr)
-    scanned = remote_scan(media_root)
+    stats = {}
+    scanned = remote_scan(media_root, stats=stats)
+    if not scanned:
+        # Mejor fallar que dejar el trabajo como "listo" con un catálogo vacío.
+        raise SystemExit(
+            f"El escaneo de {media_root} no encontró ningún archivo. Revisa que el teléfono "
+            "principal esté conectado y desbloqueado, y que la ruta de WhatsApp sea la correcta "
+            "(--whatsapp-root)."
+        )
     print(f"{len(scanned)} archivos encontrados, guardando en el catálogo...", file=sys.stderr)
 
     rows = []
@@ -93,13 +101,33 @@ def scan_device(con, whatsapp_root):
         category = classify_folder(root_folder)
         rows.append((info["hash"], remote_path, info["size"], info["mtime"], root_folder, category))
 
-    con.executemany(
-        "INSERT OR REPLACE INTO files (hash, remote_path, size, mtime, root_folder, category) "
-        "VALUES (?, ?, ?, ?, ?, ?)",
-        rows,
-    )
-    con.commit()
+    # Re-escanear reemplaza lo que había bajo esta Media/: sin esto, archivos
+    # borrados o movidos se quedaban en el catálogo y match_media.py --catalog
+    # podía intentar bajar una ruta que ya no existe. Se compara el prefijo
+    # con substr (no LIKE, donde "_" y "%" son comodines).
+    prefix_sql = "substr(remote_path, 1, ?) = ?"
+    prefix_args = (len(prefix), prefix)
+    complete = stats.get("listed") == stats.get("hashed")
+    with con:
+        old = set(con.execute(f"SELECT hash, remote_path FROM files WHERE {prefix_sql}", prefix_args))
+        if complete:
+            con.execute(f"DELETE FROM files WHERE {prefix_sql}", prefix_args)
+        con.executemany(
+            "INSERT OR REPLACE INTO files (hash, remote_path, size, mtime, root_folder, category) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            rows,
+        )
+    stale = len(old - {(r[0], r[1]) for r in rows})
     print(f"{len(rows)} archivos guardados en 'files'")
+    if complete:
+        print(f"{stale} entradas viejas eliminadas (archivos que ya no están en el teléfono o cambiaron)")
+    else:
+        print(
+            f"Aviso: {stats['listed'] - stats['hashed']} archivos listados no se pudieron hashear; "
+            f"no se eliminó nada del catálogo ({stale} entradas podrían estar desactualizadas). "
+            "Vuelve a escanear para limpiarlo.",
+            file=sys.stderr,
+        )
 
 
 def scan_msgstore(con, msgstore_path, wa_db_path):

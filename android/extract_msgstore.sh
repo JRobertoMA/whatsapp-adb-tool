@@ -10,6 +10,11 @@ set -euo pipefail
 
 OUT_DIR="${1:-.}"
 mkdir -p "$OUT_DIR"
+# Todo se trae primero a una carpeta temporal dentro de OUT_DIR (mismo disco,
+# así el mv final es atómico). Si algo falla, los archivos anteriores quedan
+# intactos; y quien esté leyendo msgstore.db (la web, una exportación) nunca
+# ve un archivo a medio escribir.
+PULL_DIR="$(mktemp -d "$OUT_DIR/.wa_pull.XXXXXX")"
 
 SRC=/data/data/com.whatsapp/databases
 # Área intermedia privada: /data/local/tmp no es accesible para otras apps
@@ -20,6 +25,7 @@ STAGE="/data/local/tmp/wa_extract_$$"
 
 cleanup() {
     adb shell "su -c 'rm -rf $STAGE'" >/dev/null 2>&1 || true
+    rm -rf "$PULL_DIR"
 }
 trap cleanup EXIT
 
@@ -39,7 +45,7 @@ OPTIONAL="msgstore.db-wal msgstore.db-shm wa.db"
 copy_and_pull() {
     local f="$1"
     adb shell "su -c 'cp $SRC/$f $STAGE/$f && chown shell:shell $STAGE/$f && chmod 600 $STAGE/$f'" >/dev/null 2>&1 \
-        && adb pull "$STAGE/$f" "$OUT_DIR/" >/dev/null 2>&1
+        && adb pull "$STAGE/$f" "$PULL_DIR/" >/dev/null 2>&1
 }
 
 for f in $REQUIRED; do
@@ -55,6 +61,18 @@ for f in $OPTIONAL; do
         pulled="$pulled $f"
     else
         echo "Aviso: no se copió $f (puede no existir)." >&2
+    fi
+done
+
+# Recién ahora, con msgstore.db ya traído, se reemplaza lo anterior. El
+# -wal/-shm locales se borran primero y siempre: si en esta sincronización no
+# vinieron (WhatsApp ya había consolidado la base), los de una sincronización
+# anterior se quedarían, y SQLite los aplicaría sobre la base nueva (datos
+# viejos o "database disk image is malformed").
+rm -f "$OUT_DIR/msgstore.db-wal" "$OUT_DIR/msgstore.db-shm"
+for f in msgstore.db msgstore.db-wal msgstore.db-shm wa.db; do
+    if [ -f "$PULL_DIR/$f" ]; then
+        mv -f "$PULL_DIR/$f" "$OUT_DIR/$f"
     fi
 done
 

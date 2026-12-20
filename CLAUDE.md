@@ -109,11 +109,16 @@ Shared helpers, used by more than one script:
   under a device directory via `adb shell`, without pulling the bytes locally first). Batches
   `sha256sum` calls in chunks of 300 paths — passing all ~30k paths to a single
   `find -exec sha256sum {} +` hits "Argument list too long" on large trees (toybox `find` on
-  Android, not GNU findutils, doesn't auto-split oversized `-exec +` batches).
+  Android, not GNU findutils, doesn't auto-split oversized `-exec +` batches). A non-zero `find`
+  exit with output (one unreadable subfolder) is a warning, not an empty result; the optional
+  `stats` dict reports `listed`/`hashed` so callers know whether the scan was complete.
 
 Key mechanics:
 - `extract_msgstore.sh` force-stops WhatsApp before copying, since `msgstore.db` uses WAL and
-  copying while the app writes produces a corrupt "database disk image is malformed" file.
+  copying while the app writes produces a corrupt "database disk image is malformed" file. It
+  pulls into a temp dir inside `OUT_DIR` and only then deletes the local `-wal`/`-shm` and `mv`s
+  the new files in: a stale `-wal` left next to a freshly pulled `msgstore.db` gets replayed onto
+  it by SQLite, and a failed pull leaves the previous files intact.
 - `extract_msgstore.sh` stages the copies in a private `/data/local/tmp/wa_extract_<pid>` (700,
   files 600, owned by adb's `shell` user) and deletes it on exit. Never stage them on `/sdcard`:
   any app with storage permission could read the unencrypted `msgstore.db` there.
@@ -146,7 +151,11 @@ Key mechanics:
   `Media/` on the primary phone, hash+size+category) and `--scan-msgstore` (every `message_media` row
   across *all* chats in `msgstore.db`, joined against `wa.db` for contact names). `--report` prints
   duplicate/orphan stats by diffing the two tables on hash. This is what `match_media.py
-  --catalog` reads from.
+  --catalog` reads from. Re-running `--scan-device` replaces the `files` rows under that `Media/`
+  prefix in one transaction (stale paths would otherwise send `--catalog` pulls to deleted files),
+  but only when every listed file was hashed; an empty scan exits non-zero and changes nothing.
+  Anything that relies on the catalog checks for the `files` table, not just the file's existence
+  (`app._catalog_ready()`, `parse_whatsapp_backup.open_catalog()`, `try_catalog_lookup`).
 - Official-backup importers are the one place media is matched **by filename, not hash**: a `.txt`
   export only carries each attachment's name, so `parse_whatsapp_backup.py` imports messages into a
   `backup_messages` table in `media_catalog.db` and resolves attachments by exact name against the

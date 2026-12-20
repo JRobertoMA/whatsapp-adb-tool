@@ -143,7 +143,11 @@ python3 build_media_catalog.py --report                              # resumen
 - `--report` muestra el tamaño por tipo, los archivos duplicados, el
   contenido reenviado y los huérfanos en ambas direcciones: archivos sin
   mensaje, y mensajes cuyo archivo nunca se descargó.
-- Los dos escaneos se pueden repetir; actualizan en vez de duplicar.
+- Los dos escaneos se pueden repetir; actualizan en vez de duplicar. Repetir
+  `--scan-device` también quita del catálogo los archivos que ya no están en
+  el teléfono, salvo que algún archivo no se haya podido hashear (entonces
+  solo actualiza y lo avisa). Si una carpeta no se puede leer, la salta con
+  un aviso; si no encuentra ningún archivo, termina con error.
 - Por defecto escribe en `media_catalog.db` (`--db` para cambiarlo).
 
 El resultado se puede consultar con cualquier cliente SQLite, por ejemplo:
