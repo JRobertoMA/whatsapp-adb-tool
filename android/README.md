@@ -34,6 +34,10 @@ cerraría la sesión del principal.
 Espera a que sincronice el historial. Abrir el chat que te interesa y
 desplazarte hasta el mensaje más antiguo ayuda a que traiga más historia.
 
+En tu computadora, los comandos `python3 ...` de abajo suponen que el entorno
+del proyecto (`.venv` en la raíz del repositorio) está activo; ver el
+[README principal](../README.md#inicio-rápido).
+
 ## 1. Extraer la base: `extract_msgstore.sh`
 
 ```bash

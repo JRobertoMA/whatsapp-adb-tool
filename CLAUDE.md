@@ -66,9 +66,17 @@ python3 android/parse_whatsapp_backup.py --export-media-index --chat-row-id 42 \
 python3 android/organize_zip_backup.py "Chat de WhatsApp con Ana.zip" --chat-name Ana --out export_ana_zip
 
 # Optional: Bootstrap web UI over all of the above — see android/web/README.md
-cd android/web && pip install -r requirements.txt
-WEB_USER=... WEB_PASSWORD=... python3 app.py    # serves on 0.0.0.0:8081
+WEB_USER=... WEB_PASSWORD=... .venv/bin/python android/web/app.py   # from repo root; 0.0.0.0:8081
+# (not ../../.venv/bin/python from android/web: Python 3.14 warns on a venv path containing "..")
 ```
+
+**Python environment.** The project uses its own venv at `.venv/` (repo root, gitignored),
+created once with `python3 -m venv .venv && .venv/bin/python -m pip install -r
+android/web/requirements.txt`. `.vscode/settings.json` makes VS Code activate it in new terminals,
+so the `python3 ...` commands above work as written for the user. Commands Claude runs don't go
+through that activation: call `.venv/bin/python` explicitly (e.g. `.venv/bin/python -m py_compile
+...`). The web UI spawns every script with `sys.executable`, so starting `app.py` with the venv's
+Python is enough for all jobs to run inside it too.
 
 Requires `adb` and a device rooted (Magisk or similar) and linked as a WhatsApp **companion**
 device (not primary — that would log out the primary phone). No `sqlite3` CLI dependency; uses

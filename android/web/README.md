@@ -11,10 +11,19 @@ consulta [../README.md](../README.md).
 
 ## Arrancarla
 
+Necesita el entorno de Python del proyecto con Flask instalado. Si todavía
+no existe, créalo desde la raíz del repositorio:
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r android/web/requirements.txt
+```
+
+Con el entorno activo (en VS Code se activa solo en cada terminal nueva; en
+otra terminal, `source .venv/bin/activate`):
+
 ```bash
 cd android/web
-pip install -r requirements.txt
-
 export WEB_USER=tu_usuario
 export WEB_PASSWORD=una_contraseña_larga
 python3 app.py
@@ -22,6 +31,9 @@ python3 app.py
 
 Abre `http://localhost:8081`. Sin `WEB_USER` y `WEB_PASSWORD` la app no
 arranca.
+
+La app lanza los scripts de `android/` con el mismo Python con que la
+arrancaste, así que todas las tareas corren dentro del entorno.
 
 Por defecto escucha en toda tu red local (`0.0.0.0`), para poder usarla desde
 el celular u otra computadora. Si solo la vas a usar en este equipo, arráncala

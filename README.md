@@ -40,8 +40,9 @@ teléfono principal (sin root) ──────────────► arc
 
 ## Requisitos
 
-- Python 3.9 o más reciente (probado con 3.12). Los scripts solo usan la
-  biblioteca estándar; la interfaz web necesita además Flask.
+- Python 3.9 o más reciente (probado con 3.14). Los scripts solo usan la
+  biblioteca estándar; la interfaz web necesita además Flask, que se instala
+  en el entorno propio del proyecto (ver abajo).
 - `adb` (Android Platform Tools).
 - Un teléfono Android **con root** (Magisk o similar) vinculado a tu cuenta
   como dispositivo compañero. Es el que aporta `msgstore.db`.
@@ -49,6 +50,19 @@ teléfono principal (sin root) ──────────────► arc
   recuperar la multimedia. No necesita root.
 
 ## Inicio rápido
+
+Primero crea el entorno de Python del proyecto, una sola vez, desde la raíz
+del repositorio:
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r android/web/requirements.txt
+```
+
+Los comandos `python3 ...` de esta documentación suponen que el entorno está
+activo. En VS Code se activa solo en cada terminal nueva (lo configura
+`.vscode/settings.json`); en otra terminal, actívalo con
+`source .venv/bin/activate`.
 
 Por línea de comandos:
 
@@ -68,7 +82,6 @@ Con la interfaz web:
 
 ```bash
 cd android/web
-pip install -r requirements.txt
 WEB_USER=usuario WEB_PASSWORD=contraseña python3 app.py
 ```
 
