@@ -4,7 +4,7 @@
 <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
   <h1 class="h3 mb-0">Chats</h1>
   <div class="text-end">
-    <div class="d-flex align-items-center gap-3 justify-content-end">
+    <div class="d-flex align-items-center column-gap-3 row-gap-2 justify-content-end flex-wrap">
       <span class="badge text-bg-secondary">Última sincronización: {{ last_sync | fecha if last_sync else "nunca" }}</span>
       <form method="post" action="{{ url_for('sincronizar') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -21,7 +21,8 @@
 
 <div class="row g-2 align-items-center mb-3">
   <div class="col-md-8">
-    <input type="search" id="filtro" class="form-control" placeholder="Buscar chat por nombre…" aria-label="Buscar chat">
+    <input type="search" id="filtro" class="form-control" placeholder="Buscar chat por nombre…" aria-label="Buscar chat"
+           enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
   </div>
   <div class="col-md-4">
     <div class="form-check form-switch">
@@ -31,30 +32,50 @@
   </div>
 </div>
 
-<p class="text-muted small mb-2" id="resumen"></p>
+<div class="chats-lista">
+<div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-2">
+  <p class="text-muted small mb-0" id="resumen"></p>
+  <div class="chats-orden">
+    <label class="visually-hidden" for="orden">Ordenar por</label>
+    <select id="orden" class="form-select">
+      <option value="last:-1">Último mensaje, reciente primero</option>
+      <option value="last:1">Último mensaje, antiguo primero</option>
+      <option value="name:1">Nombre, A → Z</option>
+      <option value="name:-1">Nombre, Z → A</option>
+      <option value="media:-1">Más multimedia primero</option>
+      <option value="media:1">Menos multimedia primero</option>
+      <option value="msgs:-1">Más mensajes primero</option>
+      <option value="msgs:1">Menos mensajes primero</option>
+    </select>
+  </div>
+</div>
 
-<div class="table-responsive">
-  <table class="table table-hover align-middle" id="tablaChats">
+<div class="table-responsive" role="region" aria-label="Lista de chats" tabindex="0">
+  <table class="table table-hover align-middle" id="tablaChats" aria-label="Chats con mensajes en msgstore.db">
     <thead>
       <tr>
-        <th><button type="button" class="btn btn-link p-0 text-reset fw-semibold text-decoration-none" data-sort="name">Chat</button></th>
-        <th class="text-end"><button type="button" class="btn btn-link p-0 text-reset fw-semibold text-decoration-none" data-sort="msgs">Mensajes</button></th>
-        <th class="text-end"><button type="button" class="btn btn-link p-0 text-reset fw-semibold text-decoration-none" data-sort="media">Multimedia</button></th>
-        <th><button type="button" class="btn btn-link p-0 text-reset fw-semibold text-decoration-none" data-sort="last">Último mensaje</button></th>
+        <th scope="col"><button type="button" class="btn btn-link p-0 text-reset fw-semibold text-decoration-none" data-sort="name">Chat<span class="sort-icon" aria-hidden="true"></span></button></th>
+        <th scope="col" class="text-end col-msgs"><button type="button" class="btn btn-link p-0 text-reset fw-semibold text-decoration-none" data-sort="msgs">Mensajes<span class="sort-icon" aria-hidden="true"></span></button></th>
+        <th scope="col" class="text-end"><button type="button" class="btn btn-link p-0 text-reset fw-semibold text-decoration-none" data-sort="media">Multimedia<span class="sort-icon" aria-hidden="true"></span></button></th>
+        <th scope="col" class="col-last"><button type="button" class="btn btn-link p-0 text-reset fw-semibold text-decoration-none" data-sort="last">Último mensaje<span class="sort-icon" aria-hidden="true"></span></button></th>
       </tr>
     </thead>
     <tbody>
       {% for c in chats %}
       <tr data-name="{{ c.name | lower }}" data-msgs="{{ c.message_count }}" data-media="{{ c.media_count }}"
           data-last="{{ c.last_message_datetime or '' }}">
-        <td><a href="{{ url_for('chat_detail_view', chat_row_id=c.chat_row_id) }}">{{ c.name }}</a></td>
-        <td class="text-end">{{ c.message_count | numero }}</td>
+        <td>
+          <a class="tap-target" href="{{ url_for('chat_detail_view', chat_row_id=c.chat_row_id) }}">{{ c.name }}</a>
+          <div class="chat-extra small text-muted">{{ c.message_count | numero }} mensajes · {{ c.last_message_datetime | fecha }}</div>
+        </td>
+        <td class="text-end col-msgs">{{ c.message_count | numero }}</td>
         <td class="text-end">{{ c.media_count | numero }}</td>
-        <td>{{ c.last_message_datetime | fecha }}</td>
+        <td class="col-last">{{ c.last_message_datetime | fecha }}</td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
+</div>
 </div>
 
 <nav aria-label="Páginas de chats" class="d-flex justify-content-between align-items-center" id="paginacion">
@@ -66,6 +87,23 @@
 {% if not chats %}
 <p class="text-muted">No hay chats con mensajes en msgstore.db.</p>
 {% endif %}
+{% endblock %}
+
+{% block head %}
+<style>
+  .chats-lista { container: chats / inline-size; }
+  .sort-icon::after { content: ""; }
+  th[aria-sort="ascending"] .sort-icon::after { content: " ▲"; }
+  th[aria-sort="descending"] .sort-icon::after { content: " ▼"; }
+  .chat-extra { display: none; }
+  @container chats (width >= 36rem) {
+    .chats-orden { display: none; }
+  }
+  @container chats (width < 36rem) {
+    .col-msgs, .col-last { display: none; }
+    .chat-extra { display: block; }
+  }
+</style>
 {% endblock %}
 
 {% block scripts %}
@@ -80,11 +118,15 @@
   const info = document.getElementById('paginaInfo');
   const prev = document.getElementById('prev');
   const next = document.getElementById('next');
+  const orden = document.getElementById('orden');
+  const collator = new Intl.Collator('es-MX', { numeric: true, sensitivity: 'base' });
   let sortKey = 'last', sortDir = -1, page = 1;
 
-  function value(row, key) {
-    const v = row.dataset[key];
-    return (key === 'msgs' || key === 'media') ? Number(v) : v;
+  function compare(a, b) {
+    const x = a.dataset[sortKey], y = b.dataset[sortKey];
+    if (sortKey === 'msgs' || sortKey === 'media') return Number(x) - Number(y);
+    if (sortKey === 'name') return collator.compare(x, y);
+    return x < y ? -1 : x > y ? 1 : 0;  // fechas ISO: el orden de texto es el cronológico
   }
 
   function render() {
@@ -93,10 +135,7 @@
       if (soloMedia.checked && Number(r.dataset.media) === 0) return false;
       return !q || r.dataset.name.includes(q);
     });
-    visible.sort(function (a, b) {
-      const x = value(a, sortKey), y = value(b, sortKey);
-      return (x < y ? -1 : x > y ? 1 : 0) * sortDir;
-    });
+    visible.sort(function (a, b) { return compare(a, b) * sortDir; });
     const pages = Math.max(1, Math.ceil(visible.length / PER_PAGE));
     page = Math.min(page, pages);
     const start = (page - 1) * PER_PAGE;
@@ -109,13 +148,20 @@
     next.disabled = page >= pages;
     document.querySelectorAll('[data-sort]').forEach(function (b) {
       const th = b.closest('th');
-      th.setAttribute('aria-sort', b.dataset.sort === sortKey ? (sortDir > 0 ? 'ascending' : 'descending') : 'none');
-      b.textContent = b.textContent.replace(/ [▲▼]$/, '') + (b.dataset.sort === sortKey ? (sortDir > 0 ? ' ▲' : ' ▼') : '');
+      if (b.dataset.sort === sortKey) th.setAttribute('aria-sort', sortDir > 0 ? 'ascending' : 'descending');
+      else th.removeAttribute('aria-sort');
     });
+    const opt = sortKey + ':' + sortDir;
+    orden.value = Array.from(orden.options).some(function (o) { return o.value === opt; }) ? opt : '';
   }
 
   filtro.addEventListener('input', function () { page = 1; render(); });
   soloMedia.addEventListener('change', function () { page = 1; render(); });
+  orden.addEventListener('change', function () {
+    const parts = orden.value.split(':');
+    sortKey = parts[0]; sortDir = Number(parts[1]); page = 1;
+    render();
+  });
   prev.addEventListener('click', function () { page -= 1; render(); });
   next.addEventListener('click', function () { page += 1; render(); });
   document.querySelectorAll('[data-sort]').forEach(function (b) {

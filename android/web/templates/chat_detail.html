@@ -20,7 +20,7 @@
 
 {% block content %}
 {% set bar_colors = ['bg-primary', 'bg-success', 'bg-info', 'bg-warning', 'bg-danger', 'bg-secondary', 'bg-body-emphasis'] %}
-<p><a href="{{ url_for('chats') }}">&larr; Volver a chats</a></p>
+<p><a class="tap-target" href="{{ url_for('chats') }}">&larr; Volver a chats</a></p>
 <h1 class="h3 mb-1">{{ chat.name }}</h1>
 <p class="text-muted">{{ chat.first_message_datetime | fecha }} → {{ chat.last_message_datetime | fecha }}</p>
 
@@ -157,11 +157,12 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="mb-3">
         <label class="form-label" for="backup_txt">Archivo .txt exportado de WhatsApp</label>
-        <input type="file" name="backup_txt" id="backup_txt" accept=".txt" class="form-control" required>
+        <input type="file" name="backup_txt" id="backup_txt" accept=".txt,text/plain" class="form-control" required>
       </div>
       <div class="mb-3">
         <label class="form-label" for="me">Tu nombre o emoji en el export (opcional)</label>
-        <input type="text" name="me" id="me" class="form-control" placeholder="Se detecta solo si lo dejas vacío">
+        <input type="text" name="me" id="me" class="form-control" placeholder="Se detecta solo si lo dejas vacío"
+               autocomplete="off" autocorrect="off" spellcheck="false">
       </div>
       <button type="submit" class="btn btn-outline-primary">Importar backup</button>
     </form>

@@ -1,5 +1,27 @@
 {% extends "base.html" %}
 {% block title %}Dispositivos{% endblock %}
+{% block head %}
+<style>
+  .dispositivos-lista { container: dispositivos / inline-size; }
+  /* Toda la celda es la zona para tocar el radio, no solo el círculo de 16 px. */
+  .radio-celda {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.5rem;
+    cursor: pointer;
+  }
+  @media (pointer: coarse) {
+    .radio-celda { min-height: 44px; }
+  }
+  .modelo-extra { display: none; }
+  @container dispositivos (width < 36rem) {
+    .col-modelo { display: none; }
+    .modelo-extra { display: block; }
+  }
+</style>
+{% endblock %}
+
 {% block content %}
 <h1 class="h3 mb-3">Dispositivos</h1>
 <p class="text-muted">
@@ -27,36 +49,40 @@
 <form method="post" action="{{ url_for('dispositivos') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   {% if rows %}
-  <div class="table-responsive mb-3">
-    <table class="table align-middle">
+  <div class="dispositivos-lista">
+  <div class="table-responsive mb-3" role="region" aria-label="Lista de teléfonos" tabindex="0">
+    <table class="table align-middle" aria-label="Teléfonos conectados por ADB">
       <thead>
         <tr>
-          <th>Serial</th>
-          <th>Modelo</th>
-          <th class="text-center">Compañero</th>
-          <th class="text-center">Principal</th>
+          <th scope="col">Serial</th>
+          <th scope="col" class="col-modelo">Modelo</th>
+          <th scope="col" class="text-center">Compañero</th>
+          <th scope="col" class="text-center">Principal</th>
         </tr>
       </thead>
       <tbody>
         {% for d in rows %}
         <tr>
-          <td><code>{{ d.serial }}</code></td>
-          <td>
-            {% if d.serial in connected %}{{ d.model | replace('_', ' ') }}
-            {% else %}<span class="badge text-bg-warning">desconectado</span>{% endif %}
+          {% set modelo %}{% if d.serial in connected %}{{ d.model | replace('_', ' ') }}{% else %}<span class="badge text-bg-warning">desconectado</span>{% endif %}{% endset %}
+          <td><code class="text-break">{{ d.serial }}</code><div class="modelo-extra small">{{ modelo }}</div></td>
+          <td class="col-modelo">{{ modelo }}</td>
+          <td class="text-center p-0">
+            <label class="radio-celda">
+              <input type="radio" name="companion" value="{{ d.serial }}" class="form-check-input m-0"
+                     aria-label="{{ d.serial }} es el teléfono compañero" {% if device_roles.companion == d.serial %}checked{% endif %}>
+            </label>
           </td>
-          <td class="text-center">
-            <input type="radio" name="companion" value="{{ d.serial }}" class="form-check-input"
-                   aria-label="{{ d.serial }} es el teléfono compañero" {% if device_roles.companion == d.serial %}checked{% endif %}>
-          </td>
-          <td class="text-center">
-            <input type="radio" name="primary" value="{{ d.serial }}" class="form-check-input"
-                   aria-label="{{ d.serial }} es el teléfono principal" {% if device_roles.primary == d.serial %}checked{% endif %}>
+          <td class="text-center p-0">
+            <label class="radio-celda">
+              <input type="radio" name="primary" value="{{ d.serial }}" class="form-check-input m-0"
+                     aria-label="{{ d.serial }} es el teléfono principal" {% if device_roles.primary == d.serial %}checked{% endif %}>
+            </label>
           </td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
+  </div>
   </div>
   {% endif %}
 

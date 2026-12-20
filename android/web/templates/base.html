@@ -87,6 +87,17 @@
       .navbar-nav .nav-link {
         padding-block: 0.625rem;
       }
+      /* Enlaces sueltos (no dentro de un párrafo): migas, "Volver", "Descargar". */
+      .tap-target, .breadcrumb-item > a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+      }
+      /* El separador "/" de Bootstrap va con float y quedaría arriba del enlace de 44 px. */
+      .breadcrumb-item {
+        display: flex;
+        align-items: center;
+      }
       /* Casillas e interruptores: la etiqueta ocupa 44 px de alto y se puede tocar
          entera. Se cambia el float de Bootstrap por flex para centrar la casilla. */
       .form-check {
@@ -109,6 +120,7 @@
       }
     }
   </style>
+  {% block head %}{% endblock %}
 </head>
 <body>
 {% set ep = request.endpoint or '' %}

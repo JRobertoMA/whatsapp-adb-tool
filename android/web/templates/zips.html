@@ -16,16 +16,18 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="mb-3">
         <label class="form-label" for="zip_file">Archivo .zip exportado de WhatsApp</label>
-        <input type="file" name="zip_file" id="zip_file" accept=".zip" class="form-control" required>
+        <input type="file" name="zip_file" id="zip_file" accept=".zip,application/zip,application/x-zip-compressed" class="form-control" required>
       </div>
       <div class="row g-3 mb-2">
         <div class="col-sm-6">
           <label class="form-label" for="chat_name">Nombre del contacto o chat</label>
-          <input type="text" name="chat_name" id="chat_name" class="form-control" placeholder="Por ejemplo: Ana">
+          <input type="text" name="chat_name" id="chat_name" class="form-control" placeholder="Por ejemplo: Ana"
+                 autocomplete="off" autocorrect="off" spellcheck="false">
         </div>
         <div class="col-sm-6">
           <label class="form-label" for="me_zip">Tu nombre o emoji en el export (opcional)</label>
-          <input type="text" name="me" id="me_zip" class="form-control" placeholder="Por ejemplo: Beto">
+          <input type="text" name="me" id="me_zip" class="form-control" placeholder="Por ejemplo: Beto"
+                 autocomplete="off" autocorrect="off" spellcheck="false">
         </div>
       </div>
       <p class="form-text mb-3">

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ job.title }}{% endblock %}
 {% block content %}
-<p><a href="{{ url_for('jobs_list') }}">&larr; Todas las tareas</a></p>
+<p><a class="tap-target" href="{{ url_for('jobs_list') }}">&larr; Todas las tareas</a></p>
 <h1 class="h3 mb-1">{{ job.title }}</h1>
 <p class="text-muted small">Iniciada {{ job.created | fecha }}</p>
 
@@ -22,7 +22,7 @@
 
 <details open>
   <summary class="mb-2">Registro detallado</summary>
-  <pre id="log" class="bg-dark text-light p-3 rounded small" style="min-height: 200px; max-height: 60vh; overflow-y: auto; white-space: pre-wrap;"></pre>
+  <pre id="log" class="bg-dark text-light p-3 rounded small" style="min-height: 200px; max-height: 60svh; overflow-y: auto; overscroll-behavior: contain; white-space: pre-wrap;"></pre>
 </details>
 {% endblock %}
 
@@ -48,7 +48,14 @@
     error: ['text-bg-danger', 'error'],
     interrumpido: ['text-bg-warning', 'interrumpida por un reinicio del servidor'],
   };
-  let since = 0, delay = 1500;
+  let since = 0, delay = 1500, timer = null, inFlight = false;
+
+  // Con la pantalla apagada el celular frena los temporizadores: al volver, consulta
+  // enseguida en vez de esperar al siguiente intento (que pudo crecer hasta 15 s).
+  function schedule() { timer = setTimeout(poll, delay); }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && timer !== null) poll();
+  });
 
   function setBadge(status) {
     const b = BADGES[status] || ['text-bg-secondary', status];
@@ -79,9 +86,14 @@
   }
 
   function poll() {
+    clearTimeout(timer);
+    timer = null;
+    if (inFlight) return;
+    inFlight = true;
     fetch('/jobs/' + jobId + '/log?since=' + since)
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (data) {
+        inFlight = false;
         reconEl.classList.add('d-none');
         delay = 1500;
         if (data.lines.length) {
@@ -93,7 +105,7 @@
         since = data.next;
         setBadge(data.status);
         if (data.status === 'running' || data.status === 'pending') {
-          setTimeout(poll, delay);
+          schedule();
           return;
         }
         finishProgress();
@@ -116,9 +128,10 @@
         }
       })
       .catch(function () {
+        inFlight = false;
         reconEl.classList.remove('d-none');
         delay = Math.min(delay * 2, 15000);
-        setTimeout(poll, delay);
+        schedule();
       });
   }
   poll();
