@@ -104,8 +104,8 @@ Variables de entorno opcionales. Las rutas son relativas a `android/`:
 | `WEB_HOST` | `0.0.0.0` | Interfaz de red. `127.0.0.1` para uso solo local. |
 | `WEB_PORT` | `8081` | Puerto. |
 | `MAX_UPLOAD_MB` | `4096` | Tamaño máximo de un archivo subido. |
-| `MSGSTORE_DB` | `msgstore.db` | Base de mensajes. |
-| `WA_DB` | `wa.db` | Contactos. |
+| `MSGSTORE_DB` | `msgstore.db` | Base de mensajes. "Sincronizar" escribe en la carpeta de esta ruta. |
+| `WA_DB` | `wa.db` | Contactos. Para que "Sincronizar" funcione debe estar en la misma carpeta que `MSGSTORE_DB` y los nombres deben ser `msgstore.db` y `wa.db`; si no, la app lo avisa al arrancar. |
 | `MEDIA_CATALOG_DB` | `media_catalog.db` | Catálogo. |
 | `EXPORTS_DIR` | `exports/` | Una carpeta por exportación. |
 | `BACKUPS_DIR` | `backups/` | Backups `.txt` subidos. |

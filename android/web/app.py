@@ -225,6 +225,22 @@ def result_url(path):
     return None
 
 
+def _catalog_ready(path):
+    """True si el catálogo existe y ya tiene el escaneo del teléfono
+    principal (tabla `files`). Solo que exista el archivo no basta: una
+    versión vieja de parse_whatsapp_backup.py podía crearlo sin esa tabla, y
+    entonces --catalog y la página Catálogo fallaban."""
+    if not os.path.isfile(path):
+        return False
+    con = sqlite3.connect(path)
+    try:
+        return con.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'files'"
+        ).fetchone() is not None
+    finally:
+        con.close()
+
+
 # --- Lecturas de resultados ya generados -----------------------------------
 
 def catalog_report(db_path):
@@ -470,7 +486,10 @@ def sincronizar():
         return fail
     return _start_job(
         "Sincronizar msgstore.db desde el teléfono compañero",
-        [["bash", EXTRACT_SCRIPT, ANDROID_DIR]],
+        # El script siempre escribe msgstore.db y wa.db en la carpeta que se
+        # le pasa: la de MSGSTORE_DB, para que la web lea lo que acaba de
+        # sincronizar (ver el aviso de arranque en __main__).
+        [["bash", EXTRACT_SCRIPT, os.path.dirname(os.path.abspath(MSGSTORE))]],
         lock_key=companion_serial, extra_env={"ANDROID_SERIAL": companion_serial},
         back=url_for("chats"),
     )
@@ -483,7 +502,7 @@ def chat_detail_view(chat_row_id):
         abort(404)
     return render_template(
         "chat_detail.html", chat=detail, categories=stats.CATEGORIES,
-        catalog_exists=os.path.exists(MEDIA_CATALOG_DB),
+        catalog_exists=_catalog_ready(MEDIA_CATALOG_DB),
         backup=backup_summary(MEDIA_CATALOG_DB, chat_row_id),
         export_breakdown=export_owner_breakdown(EXPORTS_DIR, detail["name"]),
         export_slug=_slugify(detail["name"]),
@@ -532,7 +551,7 @@ def exportar(chat_row_id):
         "--media-index", os.path.join(out_dir, "media_index.json"),
         "--out", os.path.join(out_dir, "media"),
     ]
-    if os.path.exists(MEDIA_CATALOG_DB):
+    if _catalog_ready(MEDIA_CATALOG_DB):
         cmd_match += ["--catalog", MEDIA_CATALOG_DB]
 
     return _start_job(
@@ -636,7 +655,7 @@ def job_log(job_id):
 
 @app.route("/catalogo")
 def catalogo():
-    exists = os.path.exists(MEDIA_CATALOG_DB)
+    exists = _catalog_ready(MEDIA_CATALOG_DB)
     return render_template(
         "catalogo.html",
         exists=exists,
@@ -790,6 +809,15 @@ if __name__ == "__main__":
         )
     for d in (EXPORTS_DIR, BACKUPS_DIR, ZIP_UPLOADS_DIR, ZIP_EXPORTS_DIR):
         os.makedirs(d, exist_ok=True)
+    msgstore_dir = os.path.dirname(os.path.abspath(MSGSTORE))
+    if (os.path.basename(MSGSTORE) != "msgstore.db" or os.path.basename(WA_DB) != "wa.db"
+            or os.path.dirname(os.path.abspath(WA_DB)) != msgstore_dir):
+        print(
+            f"Aviso: \"Sincronizar\" siempre escribe msgstore.db y wa.db en {msgstore_dir}/.\n"
+            f"Con MSGSTORE_DB={MSGSTORE} y WA_DB={WA_DB}, la web no leería lo que sincroniza.\n"
+            "Usa esos nombres en la misma carpeta, o sincroniza a mano con extract_msgstore.sh.",
+            file=sys.stderr,
+        )
     host = os.environ.get("WEB_HOST", "0.0.0.0")
     port = int(os.environ.get("WEB_PORT", "8081"))
     if host not in ("127.0.0.1", "localhost", "::1"):

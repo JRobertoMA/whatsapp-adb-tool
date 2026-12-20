@@ -154,7 +154,17 @@ def try_catalog_lookup(groups, catalog_db, out_dir, tmp_dir, resolved):
     de cada hash ya se conoce de antemano — se pide directo, sin adivinar
     nada (ni ruta-directa de msgstore, ni escaneo de stickers, ni fallback
     por fecha)."""
+    if not os.path.isfile(catalog_db):
+        print(f"Aviso: no existe {catalog_db}; se omite la búsqueda en el catálogo.", file=sys.stderr)
+        return 0, groups
     con = sqlite3.connect(catalog_db)
+    if con.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'files'").fetchone() is None:
+        # Catálogo sin escaneo del teléfono (p. ej. creado por una versión
+        # vieja de parse_whatsapp_backup.py): se sigue con las demás fases.
+        con.close()
+        print(f"Aviso: {catalog_db} no tiene escaneo del teléfono principal (tabla files); "
+              "se omite la búsqueda en el catálogo.", file=sys.stderr)
+        return 0, groups
     matched = 0
     remaining = {}
     total = len(groups)

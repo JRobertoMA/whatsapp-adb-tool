@@ -59,6 +59,10 @@ def last_sync(msgstore_path):
 def list_chats(msgstore_path, wa_db_path=None):
     """Un renglón por chat con al menos un mensaje, con conteos y fecha del
     último mensaje — una sola query agregada, no N+1."""
+    # sqlite3.connect crearía un msgstore.db vacío, y desde ahí la web lo
+    # trataría como existente y fallaría con "no such table: chat".
+    if not os.path.isfile(msgstore_path):
+        return []
     con = sqlite3.connect(msgstore_path)
     contact_names = _contact_names(wa_db_path)
 
@@ -92,7 +96,10 @@ def list_chats(msgstore_path, wa_db_path=None):
 
 def chat_detail(msgstore_path, wa_db_path, chat_row_id):
     """Nombre, conteos, rango de fechas y desglose de multimedia por
-    categoría (vía media_kind.classify) para un chat puntual."""
+    categoría (vía media_kind.classify) para un chat puntual. None si el chat
+    no existe o todavía no hay msgstore.db (la ruta responde 404)."""
+    if not os.path.isfile(msgstore_path):
+        return None
     con = sqlite3.connect(msgstore_path)
     contact_names = _contact_names(wa_db_path)
 
