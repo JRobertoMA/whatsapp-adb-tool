@@ -65,14 +65,16 @@ python3 query_chat.py --wa-db wa.db --contact "Ana" \
 | `--contact` | Nombre del contacto; coincidencia parcial, sin distinguir mayúsculas. Necesita `--wa-db`. |
 | `--chat-row-id` | Id del chat en `msgstore.db`, si ya lo conoces. Alternativa a `--contact`. |
 | `--wa-db` | Contactos. Opcional con `--chat-row-id`, pero sin él los remitentes salen como números en vez de nombres. |
-| `--since`, `--until` | Rango de fechas `AAAA-MM-DD`. Opcionales. |
+| `--since`, `--until` | Rango de fechas `AAAA-MM-DD`, opcional. Las dos fechas se incluyen completas: `--until 2026-03-31` trae todo el 31 de marzo. |
 | `--categories` | Solo ciertos tipos, separados por coma: `imagenes,videos,gifs,stickers,notas_voz,audio,documentos`. |
 | `--msgstore` | Ruta de la base. Por defecto `msgstore.db`. |
 | `--out` | Carpeta de salida. Por defecto `export`. |
 
 Genera en la carpeta de salida:
 
-- `chat.txt` y `chat.json`: el texto del chat en el rango.
+- `chat.txt` y `chat.json`: el texto del chat en el rango, con quién mandó
+  cada mensaje (`sender`: `Yo` o el nombre del remitente; en grupos, el de
+  cada participante).
 - `media_index.json`: una entrada por cada archivo referenciado, con su hash,
   su tipo (`category`, calculado en `media_kind.py`) y quién lo mandó
   (`sender`: `Yo` o el nombre del remitente).

@@ -82,7 +82,11 @@ def resolve_sender(from_me, sender_jid_row_id, jid_lookup, contact_names, defaul
     return default_other
 
 
-def export_chat(msgstore_path, chat_row_id, out_dir, label, since=None, until=None, categories=None, wa_db_path=None):
+def export_chat(msgstore_path, chat_row_id, out_dir, label, since=None, until_exclusive=None,
+                categories=None, wa_db_path=None):
+    """`since` es el primer instante incluido; `until_exclusive`, el primer
+    instante que ya NO entra (main() le suma un día a --until para que la
+    fecha "hasta" incluya el día completo)."""
     con = sqlite3.connect(msgstore_path)
     cur = con.cursor()
     jid_lookup = dict(con.execute("SELECT _id, raw_string FROM jid"))
@@ -93,14 +97,14 @@ def export_chat(msgstore_path, chat_row_id, out_dir, label, since=None, until=No
     if since is not None:
         conditions.append("m.timestamp >= ?")
         params.append(int(since.timestamp() * 1000))
-    if until is not None:
-        conditions.append("m.timestamp <= ?")
-        params.append(int(until.timestamp() * 1000))
+    if until_exclusive is not None:
+        conditions.append("m.timestamp < ?")
+        params.append(int(until_exclusive.timestamp() * 1000))
     where = " AND ".join(conditions)
 
     cur.execute(
         f"""
-        SELECT m._id, m.timestamp, m.from_me, m.text_data
+        SELECT m._id, m.timestamp, m.from_me, m.sender_jid_row_id, m.text_data
         FROM message m
         WHERE {where}
         ORDER BY m.timestamp
@@ -130,17 +134,19 @@ def export_chat(msgstore_path, chat_row_id, out_dir, label, since=None, until=No
             "timestamp": ts,
             "datetime": datetime.datetime.fromtimestamp(ts / 1000).isoformat(),
             "from_me": bool(from_me),
+            # En grupos, el remitente real de cada mensaje (no el nombre del
+            # grupo); misma resolución que el "sender" de media_index.json.
+            "sender": resolve_sender(from_me, sender_jid_row_id, jid_lookup, contact_names, label),
             "text": text,
         }
-        for msg_id, ts, from_me, text in messages
+        for msg_id, ts, from_me, sender_jid_row_id, text in messages
     ]
     with open(os.path.join(out_dir, "chat.json"), "w") as f:
         json.dump(chat_json, f, ensure_ascii=False, indent=2)
 
     with open(os.path.join(out_dir, "chat.txt"), "w") as f:
         for m in chat_json:
-            who = "Yo" if m["from_me"] else label
-            f.write(f"[{m['datetime']}] {who}: {m['text'] or ''}\n")
+            f.write(f"[{m['datetime']}] {m['sender']}: {m['text'] or ''}\n")
 
     media_index = [
         {
@@ -180,8 +186,10 @@ if __name__ == "__main__":
     )
     parser.add_argument("--contact", help="Nombre de contacto a buscar (parcial, case-insensitive)")
     parser.add_argument("--chat-row-id", type=int, help="chat_row_id directo, si ya se conoce")
-    parser.add_argument("--since", help="Fecha mínima YYYY-MM-DD (opcional, por defecto sin límite)")
-    parser.add_argument("--until", help="Fecha máxima YYYY-MM-DD (opcional, por defecto sin límite)")
+    parser.add_argument("--since", help="Fecha mínima YYYY-MM-DD, incluida (opcional, por defecto sin límite)")
+    parser.add_argument(
+        "--until", help="Fecha máxima YYYY-MM-DD, incluida completa (opcional, por defecto sin límite)",
+    )
     parser.add_argument(
         "--categories",
         help="Lista separada por comas (imagenes,videos,gifs,stickers,notas_voz,audio,documentos) "
@@ -193,8 +201,17 @@ if __name__ == "__main__":
     if not args.contact and args.chat_row_id is None:
         raise SystemExit("Especifica --contact (con --wa-db) o --chat-row-id")
 
+    # Sin esta comprobación, sqlite3.connect crearía un msgstore.db vacío.
+    if not os.path.isfile(args.msgstore):
+        raise SystemExit(f"No existe {args.msgstore}. Corre extract_msgstore.sh primero.")
+
     since = datetime.datetime.strptime(args.since, "%Y-%m-%d") if args.since else None
-    until = datetime.datetime.strptime(args.until, "%Y-%m-%d") if args.until else None
+    # "Hasta 2026-05-31" debe incluir todo el 31: el límite real es el 1 de
+    # junio a las 00:00, excluido.
+    until_exclusive = (
+        datetime.datetime.strptime(args.until, "%Y-%m-%d") + datetime.timedelta(days=1)
+        if args.until else None
+    )
     categories = {c.strip() for c in args.categories.split(",") if c.strip()} if args.categories else None
 
     if args.chat_row_id is not None:
@@ -211,5 +228,5 @@ if __name__ == "__main__":
 
     export_chat(
         args.msgstore, chat_row_id, args.out, label,
-        since=since, until=until, categories=categories, wa_db_path=args.wa_db,
+        since=since, until_exclusive=until_exclusive, categories=categories, wa_db_path=args.wa_db,
     )
