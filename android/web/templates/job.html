@@ -2,7 +2,7 @@
 {% block title %}{{ job.title }}{% endblock %}
 {% block content %}
 <p><a class="tap-target" href="{{ url_for('jobs_list') }}">&larr; Todas las tareas</a></p>
-<h1 class="h3 mb-1">{{ job.title }}</h1>
+<h1 class="h3 mb-1 wrap-any">{{ job.title }}</h1>
 <p class="text-muted small">Iniciada {{ job.created | fecha }}</p>
 
 <div class="d-flex align-items-center gap-2 mb-2">
@@ -11,7 +11,7 @@
 </div>
 
 <div id="progreso" class="mb-3 d-none">
-  <div class="d-flex justify-content-between small"><span id="progresoFase"></span><span id="progresoTexto"></span></div>
+  <div class="d-flex justify-content-between column-gap-3 small"><span id="progresoFase"></span><span id="progresoTexto"></span></div>
   <div class="progress" role="progressbar" aria-label="Progreso de la tarea" aria-valuemin="0" aria-valuemax="100" id="progresoBarra">
     <div class="progress-bar progress-bar-striped progress-bar-animated" style="width: 0%"></div>
   </div>
@@ -22,7 +22,8 @@
 
 <details open>
   <summary class="mb-2">Registro detallado</summary>
-  <pre id="log" class="bg-dark text-light p-3 rounded small" style="min-height: 200px; max-height: 60svh; overflow-y: auto; overscroll-behavior: contain; white-space: pre-wrap;"></pre>
+  {# border: en modo oscuro bg-dark es el mismo color que el fondo y el cuadro no se distinguía. #}
+  <pre id="log" class="bg-dark text-light p-3 rounded border small wrap-any" style="min-height: 200px; max-height: 60svh; overflow-y: auto; overscroll-behavior: contain; white-space: pre-wrap;"></pre>
 </details>
 {% endblock %}
 

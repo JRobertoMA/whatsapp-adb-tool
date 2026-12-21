@@ -25,6 +25,7 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 import zipfile
 from collections import Counter
 
@@ -130,6 +131,8 @@ job_manager = JobManager(JOBS_DIR)
 def _human_size(n):
     if not n:
         return "0 B"
+    if abs(n) < 1024:
+        return f"{int(n)} B"  # "177 B", no "177.0 B"
     n = float(n)
     for unit in ("B", "KB", "MB", "GB", "TB"):
         if abs(n) < 1024:
@@ -158,9 +161,45 @@ app.jinja_env.filters["categoria"] = _categoria
 app.jinja_env.filters["numero"] = lambda n: f"{n:,}" if isinstance(n, int) else n
 
 
+def _plural(n, singular, plural=None):
+    """`{{ n | plural("archivo") }}` -> "1 archivo", "2 archivos", "1,284 archivos"."""
+    word = singular if n == 1 else (plural or singular + "s")
+    return f"{n:,} {word}" if isinstance(n, int) else f"{n} {word}"
+
+
+app.jinja_env.filters["plural"] = _plural
+
+
+def _jid_label(jid):
+    """Lo que distingue a dos chats con el mismo nombre: el número de un
+    contacto ("+5215599998888"), o "grupo"."""
+    user, _, server = (jid or "").partition("@")
+    if server == "g.us":
+        return "grupo"
+    if server == "s.whatsapp.net" and user.isdigit():
+        return "+" + user
+    return jid or ""
+
+
 def _slugify(name):
+    """Nombre de carpeta: ASCII sin acentos ("Wiśniewska" -> "wisniewska").
+    Los nombres sin letras latinas ("王秀英") quedan como "chat": por eso las
+    carpetas de exportación llevan además el chat_row_id (ver _export_prefix)."""
+    folded = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode()
+    slug = re.sub(r"[^a-zA-Z0-9]+", "_", folded).strip("_").lower()[:60].strip("_")
+    return slug or "chat"
+
+
+def _legacy_slug(name):
+    """El _slugify() de antes de agregar el chat_row_id a las carpetas, para
+    seguir reconociendo exportaciones viejas."""
     slug = re.sub(r"[^a-zA-Z0-9]+", "_", name or "chat").strip("_").lower()
     return slug or "chat"
+
+
+def _export_prefix(name, chat_row_id):
+    """`<slug>_c<chat_row_id>`: único por chat aunque dos chats compartan slug."""
+    return f"{_slugify(name)}_c{chat_row_id}"
 
 
 def _timestamp():
@@ -346,19 +385,30 @@ def _summarize_resultado(folder_path, raiz):
     }
 
 
-def export_owner_breakdown(exports_dir, chat_name):
+def export_owner_breakdown(exports_dir, chat_name, chat_row_id):
     """Desglose por remitente de la última exportación normal y de la última
     histórica (backup) de un chat. Empareja el nombre de carpeta exacto
-    (`<slug>_<fecha>` o `<slug>_backup_<fecha>`) para que "ana" no se
-    confunda con "ana_maria"."""
+    (`<slug>_c<id>_<fecha>` o `<slug>_c<id>_backup_<fecha>`) para que "ana" no
+    se confunda con "ana_maria" ni con otro chat que también se llame "Ana".
+    Las carpetas de antes del chat_row_id (`<slug>_<fecha>`) se siguen
+    reconociendo, salvo las del slug genérico "chat", que no se sabe de qué
+    chat son."""
     if not os.path.isdir(exports_dir):
         return None
-    pattern = re.compile(rf"^{re.escape(_slugify(chat_name))}_(backup_)?\d{{8}}_\d{{6}}$")
+    stamp = r"_(backup_)?(\d{8}_\d{6})$"
+    patterns = [re.compile("^" + re.escape(_export_prefix(chat_name, chat_row_id)) + stamp)]
+    legacy = _legacy_slug(chat_name)
+    if legacy != "chat":
+        patterns.append(re.compile("^" + re.escape(legacy) + stamp))
     normal, backup = [], []
-    for d in sorted(os.listdir(exports_dir)):
-        m = pattern.match(d)
+    for d in os.listdir(exports_dir):
+        m = next((m for m in (p.match(d) for p in patterns) if m), None)
         if m and os.path.isdir(os.path.join(exports_dir, d)):
-            (backup if m.group(1) else normal).append(d)
+            (backup if m.group(1) else normal).append((m.group(2), d))
+    # Por fecha, no por nombre: las carpetas viejas y las nuevas no ordenan
+    # igual alfabéticamente.
+    normal = [d for _, d in sorted(normal)]
+    backup = [d for _, d in sorted(backup)]
     result = {
         "normal": _summarize_resultado(os.path.join(exports_dir, normal[-1]), "exports") if normal else None,
         "backup": _summarize_resultado(os.path.join(exports_dir, backup[-1]), "exports") if backup else None,
@@ -476,6 +526,11 @@ def chats():
         chat_list = []
     else:
         chat_list = stats.list_chats(MSGSTORE, WA_DB)
+    # Dos chats con el mismo nombre (dos "Ana") no se distinguen en la lista:
+    # solo a esos se les muestra el número debajo.
+    repeated = Counter(c["name"].casefold() for c in chat_list)
+    for c in chat_list:
+        c["homonym_label"] = _jid_label(c["jid"]) if repeated[c["name"].casefold()] > 1 else None
     return render_template("chats.html", chats=chat_list, last_sync=stats.last_sync(MSGSTORE))
 
 
@@ -504,8 +559,8 @@ def chat_detail_view(chat_row_id):
         "chat_detail.html", chat=detail, categories=stats.CATEGORIES,
         catalog_exists=_catalog_ready(MEDIA_CATALOG_DB),
         backup=backup_summary(MEDIA_CATALOG_DB, chat_row_id),
-        export_breakdown=export_owner_breakdown(EXPORTS_DIR, detail["name"]),
-        export_slug=_slugify(detail["name"]),
+        export_breakdown=export_owner_breakdown(EXPORTS_DIR, detail["name"], chat_row_id),
+        export_prefix=_export_prefix(detail["name"], chat_row_id),
     )
 
 
@@ -527,7 +582,7 @@ def exportar(chat_row_id):
         return redirect(back)
     categories = None if set(selected) == set(stats.CATEGORIES) else selected
 
-    out_dir = os.path.join(EXPORTS_DIR, f"{_slugify(detail['name'])}_{_timestamp()}")
+    out_dir = os.path.join(EXPORTS_DIR, f"{_export_prefix(detail['name'], chat_row_id)}_{_timestamp()}")
 
     cmd_query = [
         sys.executable, QUERY_CHAT_SCRIPT,
@@ -577,7 +632,7 @@ def importar_backup(chat_row_id):
         return redirect(back)
 
     os.makedirs(BACKUPS_DIR, exist_ok=True)
-    saved_path = os.path.join(BACKUPS_DIR, f"{_slugify(detail['name'])}_{_timestamp()}.txt")
+    saved_path = os.path.join(BACKUPS_DIR, f"{_export_prefix(detail['name'], chat_row_id)}_{_timestamp()}.txt")
     file.save(saved_path)
 
     me = request.form.get("me") or None
@@ -603,7 +658,7 @@ def exportar_backup(chat_row_id):
     if fail:
         return fail
 
-    out_dir = os.path.join(EXPORTS_DIR, f"{_slugify(detail['name'])}_backup_{_timestamp()}")
+    out_dir = os.path.join(EXPORTS_DIR, f"{_export_prefix(detail['name'], chat_row_id)}_backup_{_timestamp()}")
     os.makedirs(out_dir, exist_ok=True)
     media_index_path = os.path.join(out_dir, "media_index.json")
 

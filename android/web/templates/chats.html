@@ -38,14 +38,14 @@
   <div class="chats-orden">
     <label class="visually-hidden" for="orden">Ordenar por</label>
     <select id="orden" class="form-select">
-      <option value="last:-1">Último mensaje, reciente primero</option>
-      <option value="last:1">Último mensaje, antiguo primero</option>
+      <option value="last:-1">Más recientes</option>
+      <option value="last:1">Más antiguos</option>
       <option value="name:1">Nombre, A → Z</option>
       <option value="name:-1">Nombre, Z → A</option>
-      <option value="media:-1">Más multimedia primero</option>
-      <option value="media:1">Menos multimedia primero</option>
-      <option value="msgs:-1">Más mensajes primero</option>
-      <option value="msgs:1">Menos mensajes primero</option>
+      <option value="media:-1">Más multimedia</option>
+      <option value="media:1">Menos multimedia</option>
+      <option value="msgs:-1">Más mensajes</option>
+      <option value="msgs:1">Menos mensajes</option>
     </select>
   </div>
 </div>
@@ -65,8 +65,9 @@
       <tr data-name="{{ c.name | lower }}" data-msgs="{{ c.message_count }}" data-media="{{ c.media_count }}"
           data-last="{{ c.last_message_datetime or '' }}">
         <td>
-          <a class="tap-target" href="{{ url_for('chat_detail_view', chat_row_id=c.chat_row_id) }}">{{ c.name }}</a>
-          <div class="chat-extra small text-muted">{{ c.message_count | numero }} mensajes · {{ c.last_message_datetime | fecha }}</div>
+          <a class="tap-target wrap-any" href="{{ url_for('chat_detail_view', chat_row_id=c.chat_row_id) }}">{{ c.name }}</a>
+          {% if c.homonym_label %}<div class="small text-muted">{{ c.homonym_label }}</div>{% endif %}
+          <div class="chat-extra small text-muted">{{ c.message_count | plural("mensaje") }} · {{ c.last_message_datetime | fecha }}</div>
         </td>
         <td class="text-end col-msgs">{{ c.message_count | numero }}</td>
         <td class="text-end">{{ c.media_count | numero }}</td>
@@ -74,6 +75,9 @@
       </tr>
       {% endfor %}
     </tbody>
+    <tfoot>
+      <tr id="sinResultados" hidden><td colspan="4" class="text-muted border-0 py-3"></td></tr>
+    </tfoot>
   </table>
 </div>
 </div>
@@ -84,9 +88,6 @@
   <button type="button" class="btn btn-outline-secondary btn-sm" id="next">Siguiente</button>
 </nav>
 
-{% if not chats %}
-<p class="text-muted">No hay chats con mensajes en msgstore.db.</p>
-{% endif %}
 {% endblock %}
 
 {% block head %}
@@ -119,6 +120,8 @@
   const prev = document.getElementById('prev');
   const next = document.getElementById('next');
   const orden = document.getElementById('orden');
+  const paginacion = document.getElementById('paginacion');
+  const sinResultados = document.getElementById('sinResultados');
   const collator = new Intl.Collator('es-MX', { numeric: true, sensitivity: 'base' });
   let sortKey = 'last', sortDir = -1, page = 1;
 
@@ -142,8 +145,15 @@
     const shown = new Set(visible.slice(start, start + PER_PAGE));
     rows.forEach(function (r) { r.hidden = !shown.has(r); });
     visible.forEach(function (r) { tbody.appendChild(r); });
-    resumen.textContent = visible.length + ' de ' + rows.length + ' chats';
+    resumen.textContent = visible.length + ' de ' + rows.length + (rows.length === 1 ? ' chat' : ' chats');
     info.textContent = 'Página ' + page + ' de ' + pages;
+    // Con una sola página la paginación no sirve; d-none le gana a d-flex, [hidden] no.
+    paginacion.classList.toggle('d-none', pages <= 1);
+    sinResultados.hidden = visible.length > 0;
+    sinResultados.cells[0].textContent =
+      !rows.length ? 'No hay chats con mensajes en msgstore.db.'
+      : q ? 'Ningún chat coincide con «' + filtro.value.trim() + '».'
+      : 'Ningún chat tiene multimedia. Desactiva «Solo chats con multimedia» para verlos todos.';
     prev.disabled = page <= 1;
     next.disabled = page >= pages;
     document.querySelectorAll('[data-sort]').forEach(function (b) {

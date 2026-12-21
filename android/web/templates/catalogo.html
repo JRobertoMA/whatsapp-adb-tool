@@ -38,9 +38,9 @@
       <div class="card-header">Archivos reales en el teléfono principal, por tipo</div>
       <ul class="list-group list-group-flush">
         {% for row in report.by_category %}
-        <li class="list-group-item d-flex justify-content-between">
+        <li class="list-group-item d-flex justify-content-between column-gap-3 flex-wrap">
           <span>{{ row.category | categoria }}</span>
-          <span>{{ row.count | numero }} archivos · {{ row.size | human_size }}</span>
+          <span class="text-nowrap">{{ row.count | plural("archivo") }} · {{ row.size | human_size }}</span>
         </li>
         {% endfor %}
       </ul>
@@ -51,9 +51,9 @@
       <div class="card-header">Referencias en los mensajes, por tipo</div>
       <ul class="list-group list-group-flush">
         {% for row in report.refs_by_category %}
-        <li class="list-group-item d-flex justify-content-between">
+        <li class="list-group-item d-flex justify-content-between column-gap-3 flex-wrap">
           <span>{{ row.category | categoria }}</span>
-          <span>{{ row.count | numero }} referencias</span>
+          <span class="text-nowrap">{{ row.count | plural("referencia") }}</span>
         </li>
         {% endfor %}
       </ul>
@@ -65,25 +65,25 @@
   <div class="col-md-3">
     <div class="card text-center h-100"><div class="card-body">
       <div class="fs-4">{{ report.dup_files.groups | numero }}</div>
-      <div class="small text-muted">archivos repetidos en el teléfono ({{ report.dup_files.extra_copies | numero }} copias de más)</div>
+      <div class="small text-muted">{{ 'archivo repetido' if report.dup_files.groups == 1 else 'archivos repetidos' }} en el teléfono ({{ report.dup_files.extra_copies | plural("copia de más", "copias de más") }})</div>
     </div></div>
   </div>
   <div class="col-md-3">
     <div class="card text-center h-100"><div class="card-body">
       <div class="fs-4">{{ report.dup_refs.groups | numero }}</div>
-      <div class="small text-muted">archivos reenviados ({{ report.dup_refs.resends | numero }} reenvíos)</div>
+      <div class="small text-muted">{{ 'archivo reenviado' if report.dup_refs.groups == 1 else 'archivos reenviados' }} ({{ report.dup_refs.resends | plural("reenvío") }})</div>
     </div></div>
   </div>
   <div class="col-md-3">
     <div class="card text-center h-100"><div class="card-body">
       <div class="fs-4">{{ report.orphans.count | numero }}</div>
-      <div class="small text-muted">archivos sin mensaje asociado ({{ report.orphans.size | human_size }})</div>
+      <div class="small text-muted">{{ 'archivo' if report.orphans.count == 1 else 'archivos' }} sin mensaje asociado ({{ report.orphans.size | human_size }})</div>
     </div></div>
   </div>
   <div class="col-md-3">
     <div class="card text-center h-100"><div class="card-body">
       <div class="fs-4">{{ report.missing | numero }}</div>
-      <div class="small text-muted">mensajes cuyo archivo el teléfono nunca descargó</div>
+      <div class="small text-muted">{{ 'mensaje cuyo archivo' if report.missing == 1 else 'mensajes cuyo archivo' }} el teléfono nunca descargó</div>
     </div></div>
   </div>
 </div>

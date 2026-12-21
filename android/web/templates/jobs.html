@@ -12,23 +12,40 @@
   'error': ('text-bg-danger', 'error'),
   'interrumpido': ('text-bg-warning', 'interrumpida'),
 } %}
-<div class="table-responsive">
-  <table class="table table-hover align-middle">
+<div class="tareas-lista">
+<div class="table-responsive" role="region" aria-label="Lista de tareas" tabindex="0">
+  <table class="table table-hover align-middle" aria-label="Tareas recientes">
     <thead>
-      <tr><th>Tarea</th><th>Estado</th><th>Inicio</th><th>Fin</th></tr>
+      <tr><th scope="col">Tarea</th><th scope="col">Estado</th><th scope="col" class="col-fecha">Inicio</th><th scope="col" class="col-fecha">Fin</th></tr>
     </thead>
     <tbody>
       {% for j in jobs %}
       {% set b = badges.get(j.status, ('text-bg-secondary', j.status)) %}
       <tr>
-        <td><a href="{{ url_for('job_view', job_id=j.id) }}">{{ j.title }}</a></td>
+        <td>
+          <a class="tap-target wrap-any" href="{{ url_for('job_view', job_id=j.id) }}">{{ j.title }}</a>
+          <div class="tarea-extra small text-muted">{{ j.created | fecha }}{% if j.finished %} → {{ j.finished | fecha }}{% endif %}</div>
+        </td>
         <td><span class="badge {{ b[0] }}">{{ b[1] }}</span></td>
-        <td>{{ j.created | fecha }}</td>
-        <td>{{ j.finished | fecha if j.finished else "—" }}</td>
+        <td class="col-fecha text-nowrap">{{ j.created | fecha }}</td>
+        <td class="col-fecha text-nowrap">{{ j.finished | fecha if j.finished else "—" }}</td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
+</div>
 {% endif %}
+{% endblock %}
+
+{% block head %}
+<style>
+  /* En pantallas angostas las fechas van debajo del título, como en Chats. */
+  .tareas-lista { container: tareas / inline-size; }
+  .tarea-extra { display: none; }
+  @container tareas (width < 40rem) {
+    .col-fecha { display: none; }
+    .tarea-extra { display: block; }
+  }
+</style>
 {% endblock %}

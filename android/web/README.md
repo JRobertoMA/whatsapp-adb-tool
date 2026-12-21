@@ -107,7 +107,7 @@ Variables de entorno opcionales. Las rutas son relativas a `android/`:
 | `MSGSTORE_DB` | `msgstore.db` | Base de mensajes. "Sincronizar" escribe en la carpeta de esta ruta. |
 | `WA_DB` | `wa.db` | Contactos. Para que "Sincronizar" funcione debe estar en la misma carpeta que `MSGSTORE_DB` y los nombres deben ser `msgstore.db` y `wa.db`; si no, la app lo avisa al arrancar. |
 | `MEDIA_CATALOG_DB` | `media_catalog.db` | Catálogo. |
-| `EXPORTS_DIR` | `exports/` | Una carpeta por exportación. |
+| `EXPORTS_DIR` | `exports/` | Una carpeta por exportación: `<chat>_c<chat_row_id>_<fecha>`, o `<chat>_c<chat_row_id>_backup_<fecha>` para la multimedia histórica. El `chat_row_id` evita que dos chats se mezclen en el detalle cuando su nombre da la misma carpeta (dos "Ana", o nombres sin letras latinas, que quedan como `chat`). Las carpetas de antes, sin `_c<id>`, se siguen reconociendo, salvo las `chat_<fecha>`. |
 | `BACKUPS_DIR` | `backups/` | Backups `.txt` subidos. |
 | `ZIP_UPLOADS_DIR` | `zip_uploads/` | Backups `.zip` subidos. |
 | `ZIP_EXPORTS_DIR` | `zip_exports/` | Resultado de cada `.zip`. |

@@ -199,6 +199,9 @@ Things that are easy to break when editing `android/web/`:
   else — `.html`, `.svg`, documents — is forced to download, and every file response carries
   `X-Content-Type-Options: nosniff` + `Content-Security-Policy: sandbox`. Serving a sent
   `factura.html` inline would run its script in the app's origin with the Basic Auth session.
+- **Export folder names** are `<slug>_c<chat_row_id>_[backup_]<fecha>` (`_export_prefix()`); the chat
+  detail finds a chat's last export by that prefix. `_slugify()` folds accents to ASCII and gives
+  `chat` for names with no Latin letters, so the slug alone is not unique — never match by it alone.
 - **Flask caches templates** without debug mode — restart the server to see template edits.
 - Device roles are generic (`companion` / `primary`, "teléfono compañero" / "teléfono principal"),
   never a phone brand; old `moto`/`pixel` keys in `STATE_FILE` are migrated on load.

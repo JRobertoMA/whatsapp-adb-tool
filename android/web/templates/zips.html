@@ -48,23 +48,23 @@
   <div class="col-md-6">
     <div class="card h-100">
       <div class="card-body">
-        <h3 class="h6 card-title"><a href="{{ z.url }}">{{ z.folder }}</a></h3>
+        <h3 class="h6 card-title wrap-any"><a href="{{ z.url }}">{{ z.folder }}</a></h3>
         {% if z.message_count is not none %}
-        <p class="text-muted small mb-2">{{ z.message_count | numero }} mensajes</p>
+        <p class="text-muted small mb-2">{{ z.message_count | plural("mensaje") }}</p>
         {% endif %}
         {% if z.summary %}
         {% for o in z.summary.owners %}
         <div class="mb-2">
-          <div class="d-flex justify-content-between small">
-            <span>{% if o.url %}<a href="{{ o.url }}">{{ o.owner }}</a>{% else %}{{ o.owner }}{% endif %}</span>
-            <span>{{ o.count | numero }} · {{ o.pct }}%</span>
+          <div class="d-flex justify-content-between column-gap-3 small">
+            <span class="wrap-any">{% if o.url %}<a href="{{ o.url }}">{{ o.owner }}</a>{% else %}{{ o.owner }}{% endif %}</span>
+            <span class="text-nowrap">{{ o.count | numero }} · {{ o.pct }}%</span>
           </div>
           <div class="progress" role="progressbar" aria-label="{{ o.owner }}" aria-valuenow="{{ o.pct }}" aria-valuemin="0" aria-valuemax="100" style="height: .5rem">
             <div class="progress-bar" style="width: {{ o.pct }}%"></div>
           </div>
         </div>
         {% endfor %}
-        <p class="small fw-semibold mb-0">Total: {{ z.summary.total | numero }} archivos únicos</p>
+        <p class="small fw-semibold mb-0">Total: {{ z.summary.total | plural("archivo único", "archivos únicos") }}</p>
         {% else %}
         <p class="text-muted small mb-0">No se encontró multimedia dentro del .zip.</p>
         {% endif %}

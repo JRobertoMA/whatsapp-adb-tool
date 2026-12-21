@@ -55,6 +55,14 @@
       }
     }
 
+    /* Rutas, seriales, JID y nombres de carpeta no traen espacios: sin esto se
+       salen de su caja en una pantalla angosta. "anywhere" solo parte la palabra
+       cuando no cabe, y a diferencia de break-word también deja encoger la
+       columna de una tabla. */
+    .alert, .breadcrumb-item, .navbar-text, .wrap-any {
+      overflow-wrap: anywhere;
+    }
+
     /* Con el dedo no hay "hover": el navegador lo simula al tocar y lo deja pegado
        hasta tocar otra cosa. Bootstrap no lo condiciona, así que aquí se anula. */
     @media (hover: none), (pointer: coarse) {

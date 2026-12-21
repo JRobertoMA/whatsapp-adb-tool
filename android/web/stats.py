@@ -87,6 +87,7 @@ def list_chats(msgstore_path, wa_db_path=None):
         chats.append({
             "chat_row_id": chat_row_id,
             "name": subject or contact_names.get(raw_jid) or raw_jid,
+            "jid": raw_jid,
             "message_count": msg_count,
             "media_count": media_count or 0,
             "last_message_datetime": _fmt_ts(last_ts),
